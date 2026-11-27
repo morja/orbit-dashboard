@@ -1153,7 +1153,7 @@ def load_config(data_dir=None):
 
 def main():
     parser = argparse.ArgumentParser(description="Orbit, your local project dashboard")
-    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--port", type=int, default=41865)
     parser.add_argument("--data-dir", type=Path, default=APP / "data")
     parser.add_argument("--managed", action="store_true", help="Isolate collectors for the native app lifecycle")
     parser.add_argument("--parent-pid", type=int, help="Native app process to watch")

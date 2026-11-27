@@ -23,7 +23,7 @@ def run(*args):
 
 def stop_manual_instance():
     # Only stop a listener whose command is exactly this checkout's Python server.
-    result = run("/usr/sbin/lsof", "-nP", "-iTCP:8765", "-sTCP:LISTEN", "-Fp")
+    result = run("/usr/sbin/lsof", "-nP", "-iTCP:41865", "-sTCP:LISTEN", "-Fp")
     for line in result.stdout.splitlines():
         if not line.startswith("p") or not line[1:].isdigit():
             continue
@@ -31,7 +31,7 @@ def stop_manual_instance():
         process = run("/bin/ps", "-p", str(pid), "-o", "command=")
         args = shlex.split(process.stdout.strip())
         if len(args) != 2 or Path(args[1]) != APP / "server.py" or not Path(args[0]).name.lower().startswith("python"):
-            raise SystemExit("Port 8765 is used by another process. Autostart has not been loaded.")
+            raise SystemExit("Port 41865 is used by another process. Autostart has not been loaded.")
         os.kill(pid, signal.SIGTERM)
         for _ in range(50):
             try:
@@ -81,7 +81,7 @@ def main():
     subprocess.run(["/bin/launchctl", "bootstrap", domain, str(agent)], check=True)
     for _ in range(60):
         try:
-            with urllib.request.urlopen("http://127.0.0.1:8765/api/health", timeout=1) as response:
+            with urllib.request.urlopen("http://127.0.0.1:41865/api/health", timeout=1) as response:
                 if json.load(response).get("app") == "Orbit":
                     print("Orbit is running and will start automatically at login.")
                     return

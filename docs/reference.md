@@ -32,7 +32,7 @@ A browser tab opened without the key can view Orbit but not change anything.
 
 ### Startup sequence
 
-1. The app checks `http://127.0.0.1:8765/api/health` every 0.25 seconds.
+1. The app checks `http://127.0.0.1:41865/api/health` every 0.25 seconds.
 2. An existing Orbit backend is reused. A different service on that port produces
    an error, and the app does not start another backend.
 3. If nothing responds, the app launches the Python interpreter chosen at build
@@ -72,7 +72,7 @@ app with an embedded Python runtime.
 ## Browser mode and optional autostart
 
 Double-click **Orbit.command** in Finder to start a background backend and open
-<http://127.0.0.1:8765>. Repeating this opens the existing instance.
+<http://127.0.0.1:41865>. Repeating this opens the existing instance.
 To run in the foreground and stop with Ctrl+C:
 
 ```sh
@@ -459,7 +459,7 @@ be selected with buttons or the keyboard.
 
 ## Browser app window
 
-Open `http://127.0.0.1:8765/` in Chrome and use its menu to install the page as an app,
+Open `http://127.0.0.1:41865/` in Chrome and use its menu to install the page as an app,
 named **Orbit Dashboard**. Brave offers a similar option. The shortcut can be opened
 through Spotlight. This browser shortcut does not own the backend; configure the
 optional launch agent if you want the backend to start at login.
@@ -502,7 +502,7 @@ The build accepts `--output /path/to/Orbit-preview.app` to preserve an installed
 Orbit app while testing a clean source export. The native checks accept the same
 bundle via `python3 tests/native.py --app /path/to/Orbit-preview.app`. The source
 folder and Python interpreter are still referenced by the bundle. Close other
-Orbit instances before testing because native instances share port 8765.
+Orbit instances before testing because native instances share port 41865.
 
 ## Local background services
 

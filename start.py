@@ -12,7 +12,7 @@ import webbrowser
 
 
 app = Path(__file__).resolve().parent
-url = "http://127.0.0.1:8765"
+url = "http://127.0.0.1:41865"
 
 
 def running():

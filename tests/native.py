@@ -16,7 +16,7 @@ BINARY = Path.home() / "Applications/Orbit Dashboard.app/Contents/MacOS/Orbit"
 
 def healthy():
     try:
-        with urllib.request.urlopen("http://127.0.0.1:8765/api/health", timeout=0.5) as response:
+        with urllib.request.urlopen("http://127.0.0.1:41865/api/health", timeout=0.5) as response:
             return json.load(response).get("app") == "Orbit"
     except (OSError, ValueError):
         return False

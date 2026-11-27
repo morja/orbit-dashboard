@@ -22,7 +22,7 @@ final class OrbitApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
     private let smokeTest = ["--smoke-test", "--smoke-storage-write", "--smoke-storage-read"].contains { CommandLine.arguments.contains($0) }
     private let storageWrite = CommandLine.arguments.contains("--smoke-storage-write")
     private let storageRead = CommandLine.arguments.contains("--smoke-storage-read")
-    private let url = URL(string: "http://127.0.0.1:8765/")!
+    private let url = URL(string: "http://127.0.0.1:41865/")!
 
     private var project: URL {
         URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "OrbitProjectDirectory") as! String)
@@ -327,7 +327,7 @@ final class OrbitApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         guard let target = action.request.url else { decisionHandler(.cancel); return }
-        if target.scheme == "http" && target.host == "127.0.0.1" && target.port == 8765 {
+        if target.scheme == "http" && target.host == "127.0.0.1" && target.port == 41865 {
             decisionHandler(.allow)
         } else {
             decisionHandler(.cancel)
