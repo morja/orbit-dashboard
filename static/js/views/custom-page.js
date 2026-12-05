@@ -89,7 +89,7 @@ export function customPageView() {
       <section class="panel custom-page-empty">
         <h2>${tHtml('This page is not available')}</h2>
         <p class="muted">${tHtml('It may have been disabled or removed in Settings.')}</p>
-        <button type="button" class="button secondary setup-settings" data-settings-section="tools">${icon('settings')}${tHtml('Settings')}</button>
+        <button type="button" class="button secondary setup-settings" data-settings-section="pages">${icon('settings')}${tHtml('Settings')}</button>
       </section>`;
   }
   const error = errors.get(page.id);

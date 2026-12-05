@@ -289,7 +289,7 @@ Custom pages let other tools on this Mac put views into Orbit without Orbit know
 their content. A tool writes a self-contained HTML file; Orbit shows it as its own
 page in the sidebar and can run the tool again with **Refresh**.
 
-Configure pages under Settings → Tools → **Custom pages**: add, rename, reorder,
+Configure pages under Settings → **Custom pages**: add, rename, reorder,
 show or hide, and remove them. In `data/settings.json` they are the `custom_pages`
 list, in sidebar order:
 

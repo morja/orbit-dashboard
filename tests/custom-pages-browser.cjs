@@ -141,7 +141,7 @@ const assert = require('node:assert/strict');
 
     // Settings: list, reorder, rename, disable, remove and add.
     await page.locator('#settings-topbar').click();
-    await page.locator('[data-settings-tab="tools"]').click();
+    await page.locator('[data-settings-tab="pages"]').click();
     const rows = page.locator('.settings-custom-page');
     assert.equal(await rows.count(), 4);
     assert.equal(await rows.nth(0).locator('[data-page="name"]').inputValue(), 'Status board');
@@ -192,9 +192,12 @@ const assert = require('node:assert/strict');
     await page.waitForSelector('.custom-page-empty');
     assert.match(await page.locator('.custom-page-empty').innerText(), /Noch keine Seite erzeugt/);
     await page.locator('#settings-topbar').click();
-    await page.locator('[data-settings-tab="tools"]').click();
-    assert.match(await page.locator('#settings-panel-tools').innerText(), /Eigene Seiten/);
-    assert.match(await page.locator('#settings-panel-tools').innerText(), /Befehl zum Aktualisieren/);
+    await page.locator('[data-settings-tab="pages"]').click();
+    assert.match(await page.locator('#settings-panel-pages').innerText(), /Eigene Seiten/);
+    assert.match(await page.locator('#settings-panel-pages').innerText(), /Befehl zum Aktualisieren/);
+    // Custom pages have their own settings tab; the Tools tab no longer lists them.
+    assert.match(await page.locator('#settings-tab-pages').innerText(), /Eigene Seiten/);
+    assert.doesNotMatch(await page.locator('#settings-panel-tools').innerText(), /Eigene Seiten/);
     await page.locator('#add-custom-page').scrollIntoViewIfNeeded();
     await shot('settings-german-light');
     await page.locator('.close-settings').first().click();
@@ -216,7 +219,7 @@ const assert = require('node:assert/strict');
       await shot(`narrow-${scheme}`);
     }
     await page.locator('#settings-topbar').click();
-    await page.locator('[data-settings-tab="tools"]').click();
+    await page.locator('[data-settings-tab="pages"]').click();
     assert(await page.locator('#settings-dialog').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
     await page.locator('.settings-custom-page').first().scrollIntoViewIfNeeded();
     await shot('settings-narrow');
