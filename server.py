@@ -94,6 +94,8 @@ def project_id(path):
 
 def discover_projects(roots, scan_depth=6, excluded_dirs=None):
     projects = {}
+    # Depth of the folder that assigned each project; a deeper folder is more specific.
+    depths = {}
     errors = []
     excluded = set(excluded_dirs if excluded_dirs is not None else SKIP)
 
@@ -130,9 +132,15 @@ def discover_projects(roots, scan_depth=6, excluded_dirs=None):
         for folder in folders:
             found = visit(folder, source.get("group") or "Projects", 0)
             root_found.extend(found or ([(folder, "Projects")] if source.get("plain_folders", True) else []))
+        depth = len(root.resolve().parts)
         for path, inferred_group in root_found:
             resolved = path.resolve()
             key = project_id(resolved)
+            # Overlapping folders: the more specific one keeps its category and
+            # group, whatever the order in Settings. Equal depth: the later wins.
+            if depths.get(key, 0) > depth:
+                continue
+            depths[key] = depth
             projects[key] = {"id": key, "name": path.name, "path": str(resolved),
                              "group": source.get("group") or inferred_group,
                              "category": source.get("category", "Projects"),
@@ -578,6 +586,16 @@ class Dashboard:
                 self.active.discard(name)
                 self.progress.pop(name, None)
                 self.last[name] = time.time() if self.config is config else 0
+
+    def detect(self, sources):
+        """Suggest folders for projects outside the given folders, found as discovery would."""
+        depth, excluded = self.config['scan_depth'], self.config['excluded_dirs']
+
+        def find_projects(root):
+            found, _ = discover_projects([{'path': str(root), 'plain_folders': False}], depth, excluded)
+            return [item['path'] for item in found]
+
+        return detect(sources=sources, find_projects=find_projects)
 
     def update_config(self, data):
         with self.lock:
@@ -1032,7 +1050,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/settings":
             return self.send(copy.deepcopy(self.server.dashboard.config))
         if path == "/api/detect":
-            return self.send(detect())
+            return self.send(self.server.dashboard.detect(self.server.dashboard.config['sources']))
         if path == "/api/health":
             return self.send({"app": "Orbit", "version": 1})
         file = static_file(path)
@@ -1048,7 +1066,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({"error": "This window can only view Orbit. Open it from the Mac app or Orbit.command to make changes."}, 403)
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            limit = 512000 if urlparse(self.path).path == "/api/settings" else 12000
+            limit = 512000 if urlparse(self.path).path in ("/api/settings", "/api/detect") else 12000
             if not 0 <= length <= limit:
                 raise ValueError("Request too large")
             data = json.loads(self.rfile.read(length))
@@ -1073,6 +1091,12 @@ class Handler(BaseHTTPRequestHandler):
                     return self.send({'error': 'GoAccess download failed unexpectedly; the previous local copy is preserved'}, 503)
             if path == "/api/settings":
                 return self.send(dashboard.update_config(data))
+            if path == "/api/detect":
+                # Detection compares with the folders in the open Settings dialog, saved or not.
+                sources = data.get('sources') if isinstance(data, dict) else None
+                if not isinstance(sources, list) or not all(isinstance(item, dict) and isinstance(item.get('path', ''), str) for item in sources):
+                    raise ValueError('Invalid project folder')
+                return self.send(dashboard.detect(sources))
             match_service = re.fullmatch(r"/api/services/([a-f0-9]{20})", path)
             if match_service:
                 with dashboard.lock:

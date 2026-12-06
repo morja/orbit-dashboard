@@ -5,7 +5,7 @@ import Darwin
 
 
 @MainActor
-final class OrbitApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
+final class OrbitApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     private var window: NSWindow!
     private var webView: WKWebView!
     private var status: NSTextField!
@@ -50,6 +50,30 @@ final class OrbitApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
         createMenu()
     }
 
+    // Settings asks for a project folder; the answer is its absolute path, or nil when cancelled.
+    func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping @MainActor @Sendable (Any?, String?) -> Void) {
+        guard message.name == "chooseFolder", message.frameInfo.isMainFrame else {
+            replyHandler(nil, "Not available")
+            return
+        }
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.canCreateDirectories = false
+        panel.prompt = text("Choose", "Auswählen")
+        // Start in the folder already typed, otherwise in the home folder.
+        let current = ((message.body as? String) ?? "").trimmingCharacters(in: .whitespaces)
+        var start = URL(fileURLWithPath: (current as NSString).expandingTildeInPath, isDirectory: true)
+        while start.path != "/" && !FileManager.default.fileExists(atPath: start.path) {
+            start.deleteLastPathComponent()
+        }
+        panel.directoryURL = current.isEmpty ? FileManager.default.homeDirectoryForCurrentUser : start
+        panel.beginSheetModal(for: window) { response in
+            replyHandler(response == .OK ? panel.url?.path : nil, nil)
+        }
+    }
+
     private func createMenu() {
         let menu = NSMenu()
         let appItem = NSMenuItem()
@@ -88,6 +112,7 @@ final class OrbitApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavig
 
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "languageChanged")
+        configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "chooseFolder")
         // Keep browser-local filters and sidebar state when the app is closed.
         configuration.websiteDataStore = .default()
         webView = WKWebView(frame: window.contentView!.bounds, configuration: configuration)

@@ -95,6 +95,7 @@ export function sourceRow(source = {}) {
     </summary>
     <div class="source-heading">
       <label>${tHtml('Project folder')}<input data-source="path" required placeholder="~/Projects" value="${escape(source.path || '')}"></label>
+      ${canChooseFolder() ? markup`<button type="button" class="button secondary choose-source">${icon('folder')}${tHtml('Choose …')}</button>` : ''}
     </div>
     <div class="form-row">
       <label>${tHtml('Category')}<input data-source="category" maxlength="80" value="${escape(source.category || t('Projects'))}"></label>
@@ -114,6 +115,27 @@ export function sourceRow(source = {}) {
     </div>
   `;
   document.getElementById('settings-sources').append(row);
+}
+
+// Only the Mac app can open the native folder dialog; in a browser the path is typed.
+const canChooseFolder = () => Boolean(window.webkit?.messageHandlers?.chooseFolder);
+
+async function chooseSourceFolder(button) {
+  const input = button.closest('.settings-source').querySelector('[data-source="path"]');
+  button.disabled = true;
+  try {
+    // The app answers with the chosen absolute path, or null when cancelled.
+    const path = await window.webkit.messageHandlers.chooseFolder.postMessage(input.value.trim());
+    if (typeof path === 'string' && path) {
+      input.value = path;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  } catch (error) {
+    notify(error.message);
+  } finally {
+    button.disabled = false;
+    input.focus();
+  }
 }
 
 // The summary shows path, category and group while a row is closed.
@@ -242,17 +264,21 @@ async function detectSetup(event) {
   const button = event.currentTarget;
   button.disabled = true;
   try {
-    detected = await api('/api/detect');
-    const known = new Set([...document.querySelectorAll('[data-source="path"]')].map((input) => input.value));
-    detected.sources = detected.sources.filter((source) => !known.has(source.path));
+    // Compare with the folders in this dialog, including unsaved ones.
+    const sources = [...document.querySelectorAll('#settings-sources .settings-source')].map((row) => rowValues(row, 'source'));
+    detected = await api('/api/detect', { sources });
     const tools = Object.entries(detected.tools).filter(([, found]) => found).map(([name]) => name);
     const found = [tools.join(', ') || t('no optional tools'), ...(detected.editors.length ? [detected.editors.join(', ')] : [])].join(' · ');
+    // Suggestions start unticked: adding a folder changes how projects are grouped.
     const suggestions = detected.sources.map((source, index) => markup`
-      <label class="settings-toggle"><input type="checkbox" data-suggestion="${index}" checked>${escape(source.path)}</label>
+      <label class="settings-toggle detection-suggestion"><input type="checkbox" data-suggestion="${index}">
+        <span><strong>${escape(source.path)}</strong>
+        <span class="source-meta">${escape([source.category, source.group, projectList(source.projects || [])].filter(Boolean).join(' · '))}</span></span>
+      </label>
     `);
     document.getElementById('settings-detection').innerHTML = markup`
       <p class="muted">${tHtml('Detected: {tools}', { tools: escape(found) })}</p>
-      ${suggestions}
+      ${suggestions.length ? markup`<p class="muted">${tHtml('These folders contain projects that no project folder covers yet.')}</p>${suggestions}` : markup`<p class="muted">${tHtml('Every project found is already covered by a project folder.')}</p>`}
       <button type="button" class="button secondary" id="apply-detection">${tHtml('Apply selection and tools')}</button>
       <p class="muted">${tHtml('Existing folders are kept. Changes take effect only after saving.')}</p>
     `;
@@ -261,6 +287,12 @@ async function detectSetup(event) {
   } finally {
     button.disabled = false;
   }
+}
+
+// At most three names, then a count, so long folders keep one short line.
+function projectList(names) {
+  if (names.length <= 3) return names.join(', ');
+  return t('{names} and {count} more', { names: names.slice(0, 3).join(', '), count: names.length - 3 });
 }
 
 function applyDetection(event) {
@@ -411,6 +443,8 @@ export function bindSettings() {
     const move = event.target.closest('.move-custom-page');
     if (move) moveCustomPage(move);
     const source = event.target.closest('.settings-source');
+    const choose = event.target.closest('.choose-source');
+    if (choose) chooseSourceFolder(choose);
     if (source && event.target.closest('.remove-source')) {
       source.querySelector('.remove-source').hidden = true;
       source.querySelector('.source-removal').hidden = false;

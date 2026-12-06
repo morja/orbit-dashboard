@@ -259,8 +259,13 @@ window. Every page uses a compact header. Cancel restores saved appearance value
 100%** resets the three controls without changing your theme or language.
 
 
-**Detect environment** suggests existing conventional folders and installed tools.
-It activates nothing and makes no SSH connection. Fresh copies have no personal
+**Detect environment** lists installed tools and suggests folders with projects
+that no project folder covers yet. It looks in conventional folders (`~/Work`,
+`~/Projects`, `~/Developer`, `~/Code`, `~/src`, `~/AndroidStudioProjects`) and next
+to configured folders, compares with the folders currently in the dialog, and never
+suggests a parent of configured folders. Suggestions start unticked and take category
+and grouping from neighbouring folders. In the Mac app, **Choose …** beside each path
+opens the macOS folder dialog. Detection activates nothing and makes no SSH connection. Fresh copies have no personal
 paths or active server checks.
 
 `data/settings.json` uses the schema illustrated by `config.example.json`.

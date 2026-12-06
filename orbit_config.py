@@ -1,4 +1,5 @@
 """Validated local settings, explicit discovery and migration of the personal setup."""
+from collections import Counter
 from pathlib import Path
 import copy
 import hashlib
@@ -299,11 +300,63 @@ class Settings:
         return copy.deepcopy(value)
 
 
-def detect(home=None):
-    """Suggest bounded, conventional locations; never scan the whole home or connect over SSH."""
+DETECT_ROOTS = ['Work', 'Projects', 'Developer', 'Code', 'src', 'AndroidStudioProjects']
+
+
+def within(path, folder):
+    """True when path is folder itself or lies below it."""
+    return path == folder or folder in path.parents
+
+
+def detect(home=None, sources=(), find_projects=None):
+    """Suggest folders for projects that no configured folder covers yet.
+
+    Looks only in bounded, conventional locations and next to configured folders;
+    never scans the whole home folder or connects over SSH. find_projects(root)
+    returns the project paths below root, as discovery would see them.
+    """
     home = Path(home or Path.home())
-    candidates = ['Work', 'Projects', 'Developer', 'Code', 'src', 'AndroidStudioProjects']
-    paths = [home / name for name in candidates if (home / name).is_dir() and not (home / name).is_symlink()]
+    configured = [dict(source, path=Path(source['path']).expanduser().resolve()) for source in sources if str(source.get('path', '')).strip()]
+    folders = [source['path'] for source in configured]
+
+    # Conventional locations plus the parents of configured folders, so siblings
+    # of an existing client or project folder are found too.
+    candidates = [home / name for name in DETECT_ROOTS]
+    candidates += [folder.parent for folder in folders if folder.parent != home and home in folder.parents]
+    roots = []
+    for root in dict.fromkeys(path.resolve() for path in candidates if not path.is_symlink()):
+        if root.is_dir() and not any(within(root, other) for other in roots):
+            roots = [other for other in roots if not within(other, root)] + [root]
+
+    suggestions = {}
+    for root in roots if find_projects else []:
+        for project in find_projects(root):
+            project = Path(project).resolve()
+            if any(within(project, folder) for folder in folders):
+                continue
+            # The broadest folder on the way to the project that holds no configured
+            # folder; suggesting a parent of existing folders would override them.
+            relative = project.relative_to(root).parts
+            chain = [root.joinpath(*relative[:index]) for index in range(len(relative) + 1)]
+            target = next(path for path in chain if not any(within(folder, path) for folder in folders))
+            suggestions.setdefault(target, []).append(project)
+
+    result = []
+    for path, projects in sorted(suggestions.items()):
+        # Copy category, grouping and archive default from neighbouring folders.
+        siblings = [source for source in configured if source['path'].parent == path.parent]
+
+        def common(key, fallback):
+            values = Counter(source.get(key, fallback) for source in siblings)
+            return values.most_common(1)[0][0] if values else fallback
+
+        grouped = any(source.get('group') for source in siblings)
+        result.append({'path': str(path), 'category': common('category', 'Projects'),
+                       'group': path.name if grouped else '', 'archived': common('archived', path.name == 'Archive'),
+                       'plain_folders': common('plain_folders', False),
+                       # A folder that is itself the project needs no list of names.
+                       'projects': [] if projects == [path] else sorted(project.name for project in projects)})
+
     tools = {name: bool(shutil.which(name) or any((Path(folder) / name).is_file() for folder in ('/opt/homebrew/bin', '/usr/local/bin'))) for name in ('git', 'ddev', 'docker', 'colima', 'cmux')}
     apps = [name for name in EDITORS[1:] if any((folder / (name + '.app')).is_dir() for folder in (Path('/Applications'), home / 'Applications'))]
-    return {'sources': [{'path': str(path), 'category': 'Projects', 'group': '', 'archived': False} for path in paths], 'tools': tools, 'editors': apps}
+    return {'sources': result, 'tools': tools, 'editors': apps}

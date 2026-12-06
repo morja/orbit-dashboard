@@ -21,14 +21,17 @@ Build with `python3 macos/build.py`, then open Orbit. Alternatively, run
 `python3 server.py` in the foreground and open its printed URL in a browser.
 Stop that temporary process after verification.
 
-Choose **Detect environment** in Settings. Detection suggests existing conventional
-folders and installed tools. It activates nothing and makes no SSH connection.
+Choose **Detect environment** in Settings. Detection looks in conventional folders
+and next to configured project folders for projects that no project folder covers
+yet, and suggests the folders that hold them, unticked. It never suggests a folder
+that contains configured ones, activates nothing and makes no SSH connection.
 The user chooses which folders may be read. Do not search the entire home folder.
 
 Set project folders, categories, groups and archive defaults, then save. An empty
 group is derived from subfolders. Archive defaults do not override manually saved
-project states. Avoid overlapping sources; the last configured source wins when
-a project is discovered more than once.
+project states. Avoid overlapping sources; when a project is
+discovered more than once, the more specific (deeper) folder wins, and for equally
+deep folders the later one.
 
 Without UI interaction, create `data/settings.json` using `config.example.json`
 and validate it with `orbit_config.validate`. Do not invent unknown keys. The UI

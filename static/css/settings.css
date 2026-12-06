@@ -121,6 +121,22 @@
   margin-top: 0;
 }
 
+/* The folder button lines up with the path field, not with its label. The label's
+   bottom margin moves to the row so the space below stays the same. */
+.source-heading {
+  align-items: flex-end;
+  margin-bottom: 7px;
+}
+
+.source-heading label {
+  margin-bottom: 0;
+}
+
+/* Same height as the text field beside it. */
+.choose-source {
+  padding-block: 10px;
+}
+
 .source-actions {
   border-top: 1px solid var(--line);
   margin-top: 16px;
@@ -195,6 +211,24 @@ details.settings-source[open] summary {
   width: 15px;
   height: 15px;
   flex: none;
+}
+
+/* Detected folders: path on the first line, category, group and projects below. */
+#settings-dialog .detection-suggestion {
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+
+.detection-suggestion input {
+  margin-top: calc((1.6em - 15px) / 2);
+}
+
+.detection-suggestion strong {
+  font-weight: 500;
+}
+
+.detection-suggestion .source-meta {
+  margin: 2px 0 0;
 }
 
 #settings-intervals {

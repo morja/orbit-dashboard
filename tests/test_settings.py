@@ -178,15 +178,48 @@ class ConfigurationTest(unittest.TestCase):
             direct, _ = discover_projects([{'path': str(root / 'custom/team/api')}])
             self.assertEqual(direct[0]['id'], projects[0]['id'])
 
+    @staticmethod
+    def find_projects(root):
+        return [item['path'] for item in discover_projects([{'path': str(root), 'plain_folders': False}])[0]]
+
     def test_detection_only_suggests_existing_bounded_locations(self):
         with TemporaryDirectory() as tmp:
-            home = Path(tmp)
-            (home / 'Projects').mkdir()
-            (home / 'Private').mkdir()
+            home = Path(tmp).resolve()
+            (home / 'Projects/app/.git').mkdir(parents=True)
+            (home / 'Private/secret/.git').mkdir(parents=True)
             (home / 'Code').symlink_to(home / 'Private', target_is_directory=True)
-            suggestions = detect(home)
+            suggestions = detect(home, [], self.find_projects)
             self.assertEqual([p['path'] for p in suggestions['sources']], [str(home / 'Projects')])
+            self.assertEqual(suggestions['sources'][0]['projects'], ['app'])
             self.assertFalse(suggestions['sources'][0]['archived'])
+            # Without a way to look for projects, detection suggests nothing.
+            self.assertEqual(detect(home)['sources'], [])
+
+    def test_detection_never_suggests_a_parent_of_configured_folders(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp).resolve()
+            for project in ('Work/Clients/Alpha/site', 'Work/Clients/Beta/app', 'Work/Tools'):
+                (home / project / '.git').mkdir(parents=True)
+            sources = [{'path': str(home / 'Work/Clients/Alpha'), 'category': 'Clients', 'group': 'Alpha', 'archived': False, 'plain_folders': False}]
+            suggestions = {item['path']: item for item in detect(home, sources, self.find_projects)['sources']}
+            self.assertEqual(sorted(suggestions), [str(home / 'Work/Clients/Beta'), str(home / 'Work/Tools')])
+            # A sibling of a configured folder takes over its category and grouping.
+            beta = suggestions[str(home / 'Work/Clients/Beta')]
+            self.assertEqual((beta['category'], beta['group'], beta['plain_folders'], beta['projects']), ('Clients', 'Beta', False, ['app']))
+            self.assertEqual(suggestions[str(home / 'Work/Tools')]['projects'], [])
+            # Once everything is covered, nothing is suggested.
+            sources += [{'path': str(home / 'Work')}]
+            self.assertEqual(detect(home, sources, self.find_projects)['sources'], [])
+
+    def test_more_specific_folder_wins_over_a_broader_one(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / 'Clients/Alpha/site/.git').mkdir(parents=True)
+            specific = {'path': str(root / 'Clients/Alpha'), 'category': 'Clients', 'group': 'Alpha', 'archived': False}
+            broad = {'path': str(root), 'category': 'Projects', 'group': '', 'archived': False}
+            for order in ([specific, broad], [broad, specific]):
+                projects, _ = discover_projects(order)
+                self.assertEqual([(item['category'], item['group']) for item in projects], [('Clients', 'Alpha')])
 
     def test_terminal_uses_literal_path_and_auto_falls_back(self):
         with patch('server.shutil.which', return_value=None), patch('server.command', return_value=('', 0)) as run:
@@ -231,6 +264,22 @@ class SettingsAPITest(unittest.TestCase):
         self.assertEqual(self.dashboard.snapshot()['roots'], [str(Path(self.tmp.name).resolve())])
         with self.request() as response:
             self.assertEqual(json.load(response), saved)
+
+    def test_detection_compares_with_the_folders_sent(self):
+        sent = [{'path': '/tmp/unsaved', 'category': 'Clients'}]
+        with patch('server.detect', return_value={'sources': [], 'tools': {}, 'editors': []}) as detect_mock:
+            request = urllib.request.Request(self.url + '/api/detect', data=json.dumps({'sources': sent}).encode(),
+                                             headers={'Content-Type': 'application/json', 'X-Orbit-Key': self.dashboard.action_key})
+            with urllib.request.urlopen(request) as response:
+                self.assertEqual(json.load(response)['sources'], [])
+        self.assertEqual(detect_mock.call_args.kwargs['sources'], sent)
+        for body in ({}, {'sources': 'x'}, {'sources': [{'path': 3}]}):
+            request = urllib.request.Request(self.url + '/api/detect', data=json.dumps(body).encode(),
+                                             headers={'Content-Type': 'application/json', 'X-Orbit-Key': self.dashboard.action_key})
+            with self.assertRaises(urllib.error.HTTPError, msg=body) as raised:
+                urllib.request.urlopen(request)
+            raised.exception.close()
+            self.assertEqual(raised.exception.code, 400)
 
     def test_static_modules_are_served_and_other_files_are_not(self):
         for path, kind in [('/', 'text/html'), ('/js/main.js', 'text/javascript'), ('/js/locales/de.js', 'text/javascript'), ('/css/orbit.css', 'text/css')]:

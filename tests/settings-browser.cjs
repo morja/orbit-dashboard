@@ -226,12 +226,41 @@ const assert = require('node:assert/strict');
     await page.locator('#settings-topbar').click();
     await page.waitForSelector('#settings-dialog[open]');
     const configBefore = await (await page.request.get(ready.url + '/api/settings')).json();
-    await page.route('**/api/detect', (route) => route.fulfill({json: {sources: [{path: '/tmp/another-project-root', category: 'Projekte', group: '', archived: false}], tools: {git: true, ddev: true, docker: false, cmux: false}, editors: ['Cursor']}}));
+    // Detection receives the folders in the dialog and offers unticked suggestions.
+    let detectBody;
+    await page.route('**/api/detect', (route) => {
+      detectBody = route.request().postDataJSON();
+      route.fulfill({json: {sources: [{path: '/tmp/another-project-root', category: 'Projekte', group: 'Team', archived: false, plain_folders: false, projects: ['alpha', 'beta', 'gamma', 'delta']}], tools: {git: true, ddev: true, docker: false, cmux: false}, editors: ['Cursor']}});
+    });
     await selectTab('projects');
     await page.locator('#detect-setup').click();
     await page.waitForSelector('#apply-detection');
+    assert.equal(detectBody.sources.length, 1);
+    assert.equal(await page.locator('[data-suggestion="0"]').isChecked(), false);
+    assert.match(await page.locator('.detection-suggestion .source-meta').innerText(), /Projekte · Team · alpha, beta, gamma (and|und) 1/);
+    await page.locator('[data-suggestion="0"]').check();
     await selectTab('projects');
     await page.locator('#apply-detection').click();
+    assert.equal(await page.locator('#settings-sources .settings-source').count(), 2);
+    await page.unroute('**/api/detect');
+    // With every project covered, detection says so instead of listing nothing.
+    await page.route('**/api/detect', (route) => route.fulfill({json: {sources: [], tools: {git: true}, editors: []}}));
+    await page.locator('#detect-setup').click();
+    await page.waitForSelector('#apply-detection');
+    assert.equal(await page.locator('.detection-suggestion').count(), 0);
+    assert.match(await page.locator('#settings-detection').innerText(), /(Every project found is already covered|Alle gefundenen Projekte gehören schon)/);
+    await page.unroute('**/api/detect');
+    await page.locator('#settings-detection').evaluate((node) => node.replaceChildren());
+    // In the Mac app, a new folder row can take its path from the native folder dialog.
+    assert.equal(await page.locator('.choose-source').count(), 0);
+    await page.evaluate(() => { window.webkit = { messageHandlers: { chooseFolder: { postMessage: async (current) => current === '' ? '/tmp/chosen folder' : null } } }; });
+    await page.locator('#add-source').click();
+    await page.locator('#settings-sources .settings-source:last-child .choose-source').click();
+    await page.waitForFunction(() => document.querySelector('#settings-sources .settings-source:last-child [data-source="path"]').value === '/tmp/chosen folder');
+    assert.equal(await page.locator('#settings-sources .settings-source:last-child .source-title').innerText(), '/tmp/chosen folder');
+    await page.locator('#settings-sources .settings-source:last-child .remove-source').click();
+    await page.locator('#settings-sources .settings-source:last-child .confirm-remove-source').click();
+    await page.evaluate(() => { delete window.webkit; });
     assert.equal(await page.locator('#settings-sources .settings-source').count(), 2);
     assert.deepEqual(await (await page.request.get(ready.url + '/api/settings')).json(), configBefore);
     await page.locator('.close-settings').first().click();

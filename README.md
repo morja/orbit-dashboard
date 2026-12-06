@@ -91,8 +91,9 @@ to launch a background backend and open the browser.
 
 ### Make it your workspace
 
-1. Open **Settings → Project folders → Detect environment**. Select the folders
-   you want Orbit to read, or add them yourself. Fresh installations scan nothing.
+1. Open **Settings → Project folders → Detect environment**. Tick the suggested
+   folders you want Orbit to read, or add them yourself; in the Mac app, **Choose …**
+   picks a folder in the macOS dialog. Fresh installations scan nothing.
 2. In **Tools**, enable the integrations you actually use. In **Appearance**, choose
    your theme, density and visible project columns.
 3. Save. Projects appear as the first check completes. Servers stay disabled until
