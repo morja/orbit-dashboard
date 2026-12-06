@@ -4,6 +4,7 @@
   "type": "module",
   "description": "Browser checks for Orbit. Orbit itself runs without Node.js.",
   "license": "MIT",
+  "packageManager": "pnpm@10.32.1",
   "scripts": {
     "check": "node scripts/check-js.mjs",
     "test:browser": "node tests/browser.cjs && node tests/settings-browser.cjs && node tests/goaccess-browser.cjs && node tests/notices-browser.cjs && node tests/custom-pages-browser.cjs"

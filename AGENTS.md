@@ -7,7 +7,7 @@ Use English for documentation, README files, comments, internal messages and the
 default interface unless explicitly requested otherwise. German is an optional
 interface language. Never translate user-authored content or stored data automatically.
 Keep translations in static/js/locales/de.js and follow docs/frontend.md;
-run `npm run check` after frontend changes.
+run `pnpm run check` after frontend changes.
 
 Preserve the existing dashboard design and light/dark colors. Local customization
 belongs in data/settings.json, not hardcoded paths or source code edits. Every

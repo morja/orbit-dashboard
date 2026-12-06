@@ -71,11 +71,11 @@ static/
 ## Checks
 
 ```sh
-npm run check            # module syntax and missing German translations
-npm run test:browser     # synthetic dashboard and settings checks
+pnpm run check            # module syntax and missing German translations
+pnpm run test:browser     # synthetic dashboard and settings checks
 ```
 
-`npm run check` needs only Node.js. It fails when a literal passed to `t()` or
+`pnpm run check` needs only Node.js. It fails when a literal passed to `t()` or
 `tHtml()` has no German entry, and it lists German entries that no source file
 mentions any more.
 

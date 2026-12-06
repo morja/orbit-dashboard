@@ -372,7 +372,7 @@ paths and notes remain untouched.
 
 ```sh
 python3 -m unittest discover -s tests -v
-npm run check             # module syntax and missing German translations
+pnpm run check             # module syntax and missing German translations
 python3 tests/native.py   # close the installed Mac app first
 ```
 
@@ -385,9 +385,9 @@ command output. They never read your projects, contact a server or need the Mac 
 Playwright is the only development dependency and is not needed to run Orbit:
 
 ```sh
-npm install
-npx playwright install chromium
-npm run test:browser
+pnpm install
+pnpm exec playwright install chromium
+pnpm run test:browser
 ```
 
 An existing Playwright installation works as well:

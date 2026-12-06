@@ -1,5 +1,5 @@
 /*
- * Frontend checks without dependencies: `npm run check` or `node scripts/check-js.mjs`.
+ * Frontend checks without dependencies: `pnpm run check` or `node scripts/check-js.mjs`.
  * 1. Every module in static/js parses.
  * 2. Every literal passed to t() or tHtml() has a German translation.
  * 3. German entries that no source file mentions are reported as unused.

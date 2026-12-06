@@ -171,10 +171,10 @@ Automatic SSH system collection does not need that adapter; it primarily targets
 
 ```sh
 python3 -m unittest discover -s tests -v
-npm run check
-npm install
-npx playwright install chromium
-npm run test:browser
+pnpm run check
+pnpm install
+pnpm exec playwright install chromium
+pnpm run test:browser
 ```
 
 Tests use synthetic workspaces and never need your projects or an SSH connection.

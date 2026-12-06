@@ -18,7 +18,7 @@ history for subsequent public releases or publish a local checkout containing ru
 
 ## Verify the exact export
 
-- Run `python3 -m unittest discover -s tests`, `npm run check` and `npm run test:browser`.
+- Run `python3 -m unittest discover -s tests`, `pnpm run check` and `pnpm run test:browser`.
 - Review public docs and synthetic screenshots. Preserve known compatibility limits.
 - If native code or lifecycle behavior changes, build an isolated app from the export
   with `macos/build.py --output` and run `tests/native.py --app` against it. Close the
