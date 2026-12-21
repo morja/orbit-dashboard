@@ -161,7 +161,7 @@ downloads recompute counts from the available logs without importing them twice.
 
 The extension omits redundant top-level HTML when an all-history period already
 contains the report. Existing report files remain on the server. Orbit uses SSH
-compression and retains its existing download size and timeout limits. Large log
+compression, a 40 MB download limit and a 120-second timeout. Large log
 collections can take tens of seconds to scan, so the button shows a loading state.
 
 In Orbit, configure the existing trusted SSH alias and export executable under

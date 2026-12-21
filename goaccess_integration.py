@@ -14,6 +14,10 @@ from zoneinfo import ZoneInfo
 from goaccess_pages import content_path, daily_totals, page_requests
 
 
+# The export can scan large access logs on servers without prepared daily statistics.
+DOWNLOAD_TIMEOUT = 120
+
+
 class GoAccessCache:
     def __init__(self, directory):
         self.directory = Path(directory) / 'goaccess'
@@ -77,7 +81,7 @@ class GoAccessCache:
             # Configuration validation accepts one executable, no shell arguments.
             result = subprocess.run(['ssh', '-C', '-T', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
                 '-o', 'ConnectTimeout=10', config['host'], config['command']],
-                capture_output=True, timeout=45)
+                capture_output=True, timeout=DOWNLOAD_TIMEOUT)
             if result.returncode or len(result.stdout) > 40_000_000:
                 raise ValueError('GoAccess SSH download failed')
             payload = json.loads(result.stdout)
@@ -158,7 +162,10 @@ class GoAccessCache:
                 if re.fullmatch(r'[a-f0-9]{64}\.(?:html|json)', path.name) and path.name not in active:
                     path.unlink()
             return data
-        except (OSError, subprocess.TimeoutExpired, ValueError, TypeError, KeyError) as error:
+        except subprocess.TimeoutExpired as error:
+            # Name the cause: a slow export needs a different fix than a broken connection.
+            raise ValueError('GoAccess export took longer than 120 seconds; the previous local copy is preserved') from error
+        except (OSError, ValueError, TypeError, KeyError) as error:
             raise ValueError('GoAccess download unavailable; the previous local copy is preserved') from error
         finally:
             self.lock.release()

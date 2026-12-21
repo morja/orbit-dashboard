@@ -2,6 +2,7 @@ import base64
 import copy
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -153,6 +154,10 @@ class GoAccessTests(unittest.TestCase):
 
             with patch('goaccess_integration.subprocess.run', side_effect=OSError):
                 with self.assertRaisesRegex(ValueError, 'GoAccess download unavailable'):
+                    cache.refresh(self.config())
+
+            with patch('goaccess_integration.subprocess.run', side_effect=subprocess.TimeoutExpired('ssh', 120)):
+                with self.assertRaisesRegex(ValueError, 'took longer than 120 seconds'):
                     cache.refresh(self.config())
 
             with patch('goaccess_integration.subprocess.run', return_value=answer):

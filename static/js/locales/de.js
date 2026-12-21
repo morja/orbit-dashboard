@@ -589,6 +589,7 @@ export default {
   'Save failed': 'Speichern fehlgeschlagen',
   'GoAccess integration is disabled': 'Die GoAccess-Integration ist deaktiviert',
   'A report download is already running': 'Ein Report-Download läuft bereits',
+  'GoAccess export took longer than 120 seconds; the previous local copy is preserved': 'GoAccess-Export dauerte länger als 120 Sekunden; die vorherige lokale Kopie bleibt erhalten',
   'GoAccess download unavailable; the previous local copy is preserved': 'GoAccess-Download nicht verfügbar; die vorherige lokale Kopie bleibt erhalten',
   'GoAccess download failed unexpectedly; the previous local copy is preserved': 'GoAccess-Download unerwartet fehlgeschlagen; die vorherige lokale Kopie bleibt erhalten',
   'This window can only view Orbit. Open it from the Mac app or Orbit.command to make changes.': 'Dieses Fenster kann Orbit nur anzeigen. Öffne Orbit über die Mac-App oder Orbit.command, um etwas zu ändern.',
