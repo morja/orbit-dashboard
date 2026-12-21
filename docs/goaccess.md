@@ -18,7 +18,7 @@ optional html containing a base64-encoded self-contained GoAccess HTML report.
 Use the same id to replace a report. Visitors are estimates, not exact people.
 Prepared aggregate reports import completed rotations, so they exclude the current
 log until its next rotation. The optional daily extension below also reads the
-current log. GoAccess retains up to 365 recorded dates, which can span longer when
+current log, up to the end of the previous day. GoAccess retains up to 365 recorded dates, which can span longer when
 days have no requests.
 
 Orbit caches downloads privately in data/goaccess. A failed import preserves the
@@ -105,9 +105,11 @@ It never presents aggregate URL counts as a daily breakdown.
 ### Optional server export extension
 
 `goaccess_daily.py` reads current and rotated combined-format logs, including gzip
-rotations. It exports the last 30 calendar days that available logs cover. The
-current log is read to its size at opening, with incomplete trailing records
-deferred until the next snapshot. Inode checks prevent a rotation or hard link
+rotations, once per night after the GoAccess preparation. It saves the 30 calendar
+days through yesterday that available logs cover as `daily.json` next to each
+site's reports; the export only reads these files. The current day appears after
+the next nightly run. The current log is read to its size at opening, with
+incomplete trailing records deferred until the next run. Inode checks prevent a rotation or hard link
 from counting the same file twice. It does not mutate the logs or GoAccess database.
 Readable current logs are required; a missing file or unsupported format reports
 daily data as unavailable instead of reporting zero visitors.
@@ -123,7 +125,7 @@ The temporary HMAC identities used for counting are never exported or persisted.
 The two parts have separate responsibilities. GoAccess continues to prepare the
 aggregate HTML reports. The Python extension calculates daily statistics directly
 from logs because those HTML reports do not retain the date of each URL request.
-The existing SSH executable returns both kinds of data. Orbit validates the
+The nightly preparation computes both, and the existing SSH executable returns them. Orbit validates the
 response, saves a private local copy and displays it without any further SSH call
 when a day or page filter changes. No website tracking script is needed.
 
@@ -139,7 +141,11 @@ access. The default reporting timezone is `Europe/Berlin` and the daily window i
 For the prepared-report exporter with `export_snapshot()` and a `sites` mapping,
 the manual installer can add the extension. That function must build a `manifest`
 with `reports`, end with `print(json.dumps(manifest))`, and use a `sites` mapping
-keyed by report ID with each site's log path in `site['log']`. The installer checks
+keyed by report ID with each site's log path in `site['log']`. The script must end
+with `export() if '--export' in sys.argv else prepare()` and define `ROOT` (its folder,
+holding `sites.json`) and `DATA` (the report folder with `.lock`). An exporter
+extended by an earlier version, which scanned the logs on every download, is
+upgraded in place. The installer checks
 its supported source marker before making changes. It does not create a complete
 exporter or configure GoAccess for a new server. Other exporters can produce the
 daily protocol described below directly.
@@ -155,21 +161,29 @@ Review and authorize installation on the server separately. The installer copies
 `goaccess_daily.py` and `goaccess_pages.py` alongside the exporter and backs up
 replaced sources before atomic replacement. It extends only the read-only export
 path, preserving existing import, scheduling, persistent history and report
-generation. The export reads logs on demand when **Load reports** is clicked;
-it creates no daily database, background service or tracking script. Repeated
-downloads recompute counts from the available logs without importing them twice.
+generation. The nightly run recomputes the daily counts from the available logs
+after preparing the GoAccess reports, without importing them twice. It creates no
+database, background service or tracking script; **Load reports** only reads the
+saved files. Run it once by hand after installing, so the first download already
+has daily data:
+
+```sh
+python3 -c 'from pathlib import Path; import goaccess_daily as g; r = Path(".").resolve(); g.prepare_daily(r, r / "data")'
+```
+
+from the exporter's folder.
 
 The extension omits redundant top-level HTML when an all-history period already
 contains the report. Existing report files remain on the server. Orbit uses SSH
-compression, a 40 MB download limit and a 120-second timeout. Large log
-collections can take tens of seconds to scan, so the button shows a loading state.
+compression, a 40 MB download limit and a 120-second timeout. Scanning large log
+collections takes tens of seconds, which is why it happens at night and not on download.
 
 In Orbit, configure the existing trusted SSH alias and export executable under
 **Settings → Tools → GoAccess integration**. Keep the command as one executable,
 without arguments or shell syntax. Click **Load reports**, select a website and
-choose **Today**. The chart should show its timezone and snapshot time, and the
-page table should match that day. Click **Load reports** again after sharing a
-page to measure subsequent traffic. This is an on-demand snapshot, not a live feed.
+choose **Yesterday**. The chart should show its timezone and snapshot time, and the
+page table should match that day. The daily data is a nightly snapshot, not a live
+feed; traffic after sharing a page appears the morning after.
 
 If only old HTML reports are available, daily totals still work but the page
 breakdown explains that a daily export is required. Missing log permissions or
@@ -179,7 +193,7 @@ Orbit does not elevate privileges or change permissions on access logs.
 
 To undo the extension, restore the exporter's matching
 `reports.py.before-daily-<hash>` backup to its original path and retain its original
-permissions. The helper modules can remain unused. This does not reset GoAccess
+permissions. The helper modules and `daily.json` files can remain unused. This does not reset GoAccess
 history, delete reports or change scheduled jobs. Review and test the restored
 export before downloading it into Orbit.
 

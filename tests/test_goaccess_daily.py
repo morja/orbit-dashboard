@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from goaccess_daily import daily_statistics, snapshot_lines
+from goaccess_daily import daily_statistics, prepare_daily, snapshot_lines
 from goaccess_integration import validate_daily
 
 
@@ -71,16 +71,52 @@ class DailyStatisticsTests(unittest.TestCase):
             log.write_text(line() + 'unsupported\n')
             self.assertTrue(daily_statistics(log, today=dt.date(2026, 10, 21))['days'][0]['partial'])
 
-    def test_exporter_extension_is_idempotent_and_keeps_import_logic(self):
+    def installer(self):
         spec = importlib.util.spec_from_file_location('installer', Path(__file__).resolve().parents[1] / 'scripts/install-goaccess-daily.py')
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        source = 'def prepare():\n    return "unchanged"\n\ndef export_snapshot():\n    print(json.dumps(manifest))\n'
-        patched = module.extend_source(source)
+        return module
+
+    def exporter(self, export_block):
+        return ('def prepare():\n    return "unchanged"\n\ndef export_snapshot():\n' + export_block + '\n\n'
+                "if __name__ == '__main__':\n    import sys\n    export() if '--export' in sys.argv else prepare()\n")
+
+    def test_exporter_extension_is_idempotent_and_keeps_import_logic(self):
+        module = self.installer()
+        patched = module.extend_source(self.exporter(module.MARKER))
         self.assertIn('def prepare():\n    return "unchanged"', patched)
         self.assertEqual(module.extend_source(patched), patched)
-        self.assertIn("daily_statistics(site['log'])", patched)
+        self.assertIn("DATA / report['id'] / 'daily.json'", patched)
+        self.assertIn('prepare_daily(ROOT, DATA)', patched)
+        self.assertNotIn('daily_statistics', patched)
+        compile(patched, 'reports.py', 'exec')
 
+    def test_exporter_from_version_one_moves_log_scan_to_nightly_run(self):
+        module = self.installer()
+        patched = module.extend_source(self.exporter(module.LEGACY_EXTENSION))
+        self.assertEqual(patched, module.extend_source(self.exporter(module.MARKER)))
+        with self.assertRaises(ValueError):
+            module.extend_source(self.exporter('    # Orbit daily export: changed by hand\n' + module.MARKER))
+
+    def test_nightly_preparation_saves_days_through_yesterday(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            data = root / 'data'
+            data.mkdir()
+            log = root / 'access.log'
+            log.write_text(line(date='20/Oct/2026:09:00:00 +0200') + line(date='21/Oct/2026:09:00:00 +0200'))
+            (root / 'sites.json').write_text(json.dumps([{'id': 'site', 'log': str(log)}, {'id': 'nolog'}]))
+            prepare_daily(root, data, today=dt.date(2026, 10, 20))
+            saved = json.loads((data / 'site' / 'daily.json').read_text())
+            self.assertEqual([day['date'] for day in saved['days']], ['2026-10-20'])
+            validate_daily(saved)
+            self.assertFalse((data / 'nolog').exists())
+
+            # A failing log keeps the previous file and reports the site.
+            log.write_text('unsupported\n')
+            with self.assertRaisesRegex(SystemExit, 'site'):
+                prepare_daily(root, data, today=dt.date(2026, 10, 21))
+            self.assertEqual(json.loads((data / 'site' / 'daily.json').read_text()), saved)
 
 if __name__ == '__main__':
     unittest.main()

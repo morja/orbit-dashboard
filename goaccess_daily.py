@@ -1,17 +1,21 @@
 """Build private daily content statistics by reading existing combined access logs.
 
 The exporter keeps visitor identities only in memory and never updates GoAccess
-databases, web server logs, configuration or services.
+databases, web server logs, configuration or services. prepare_daily() runs once
+per night and saves only the exported counts, so downloads never scan the logs.
 """
 from collections import defaultdict
 import datetime as dt
+import fcntl
 import gzip
 import hashlib
 import hmac
+import json
 import os
 from pathlib import Path
 import re
 import secrets
+import tempfile
 from contextlib import nullcontext
 from functools import lru_cache
 from zoneinfo import ZoneInfo
@@ -130,3 +134,37 @@ def daily_statistics(log, *, today=None, timezone='Europe/Berlin', days=30):
                        'visitors': len(visitors[date]), 'rows': rows, 'partial': bool(invalid)})
     return {'timezone': timezone, 'scope': 'successful-content-get', 'includesCurrentLog': current_read,
             'generatedAt': dt.datetime.now(dt.timezone.utc).isoformat(), 'days': result}
+
+
+def prepare_daily(root, data, *, today=None, timezone='Europe/Berlin'):
+    """Save each site's statistics through the last complete day for the export."""
+    root, data = Path(root), Path(data)
+    # The nightly run starts shortly after midnight, so the current day would hold
+    # only a few hours. It appears complete after the next run instead.
+    today = today or dt.datetime.now(ZoneInfo(timezone)).date() - dt.timedelta(days=1)
+    failures = []
+    with open(data / '.lock', 'a') as lock:
+        # The export holds a shared lock and never sees half of a nightly run.
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        for site in json.loads((root / 'sites.json').read_text()):
+            identifier = site.get('id', '')
+            if not site.get('log') or not re.fullmatch(r'[a-z0-9-]{1,80}', identifier):
+                continue
+            try:
+                body = json.dumps(daily_statistics(site['log'], today=today, timezone=timezone)).encode()
+            except (OSError, ValueError, EOFError):
+                # The previous file stays; its generatedAt shows its age in Orbit.
+                failures.append(identifier)
+                continue
+            folder = data / identifier
+            folder.mkdir(exist_ok=True, mode=0o700)
+            descriptor, temporary = tempfile.mkstemp(dir=folder, prefix='.daily-')
+            try:
+                with os.fdopen(descriptor, 'wb') as output:
+                    output.write(body)
+                os.replace(temporary, folder / 'daily.json')
+            finally:
+                if os.path.exists(temporary):
+                    os.unlink(temporary)
+    if failures:
+        raise SystemExit('Daily statistics failed for: ' + ', '.join(failures))

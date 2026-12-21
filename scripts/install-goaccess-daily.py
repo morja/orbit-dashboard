@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Manually extend the prepared-report exporter with read-only daily statistics."""
+"""Manually extend the prepared-report exporter with nightly daily statistics."""
 import argparse
 import ast
 import hashlib
@@ -10,7 +10,11 @@ import tempfile
 
 
 MARKER = '    print(json.dumps(manifest))'
-EXTENSION = '''    # Orbit daily export: read logs in memory, without updating the GoAccess store.
+MAIN = "    export() if '--export' in sys.argv else prepare()"
+VERSION = '# Orbit prepared daily export:'
+
+# Version 1 scanned every access log on each download. Its block is replaced on upgrade.
+LEGACY_EXTENSION = '''    # Orbit daily export: read logs in memory, without updating the GoAccess store.
     import sys
     sys.dont_write_bytecode = True
     from goaccess_daily import daily_statistics
@@ -26,13 +30,38 @@ EXTENSION = '''    # Orbit daily export: read logs in memory, without updating t
             report.pop('html', None)
     print(json.dumps(manifest))'''
 
+EXTENSION = '''    # Orbit prepared daily export: the nightly run scans the logs, this only reads its files.
+    for report in manifest['reports']:
+        if sites.get(report['id'], {}).get('log'):
+            try:
+                report['daily'] = json.loads((DATA / report['id'] / 'daily.json').read_text())
+            except (OSError, ValueError):
+                report['dailyStatus'] = 'unavailable'
+        # Period-aware clients use periods['all']; avoid transferring legacy HTML twice.
+        if report.get('periods', {}).get('all', {}).get('html'):
+            report.pop('html', None)
+    print(json.dumps(manifest))'''
+
+MAIN_EXTENSION = '''    if '--export' in sys.argv:
+        export()
+    else:
+        # Orbit prepared daily export: daily statistics follow the GoAccess preparation.
+        try:
+            prepare()
+        finally:
+            sys.dont_write_bytecode = True
+            from goaccess_daily import prepare_daily
+            prepare_daily(ROOT, DATA)'''
+
 
 def extend_source(source):
-    if '# Orbit daily export:' in source:
+    if VERSION in source:
         return source
-    if source.count(MARKER) != 1 or 'def export_snapshot():' not in source:
+    source = source.replace(LEGACY_EXTENSION, MARKER)
+    if (source.count(MARKER) != 1 or source.count(MAIN) != 1 or 'def export_snapshot():' not in source
+            or '# Orbit daily export:' in source):
         raise ValueError('Unsupported exporter; review its export_snapshot function first')
-    updated = source.replace(MARKER, EXTENSION)
+    updated = source.replace(MARKER, EXTENSION).replace(MAIN, MAIN_EXTENSION)
     ast.parse(updated)
     return updated
 
