@@ -18,7 +18,7 @@ export async function loadPageOverview(key, report, date, redraw) {
   results.set(key, result);
   redraw();
   try {
-    result.data = await api(`/api/goaccess/pages/${encodeURIComponent(report)}?period=${store.trafficSelection.period}${date ? '&date=' + encodeURIComponent(date) : ''}`);
+    result.data = await api(`/api/goaccess/pages/${encodeURIComponent(report)}?period=${store.trafficSelection.period}${date ? '&date=' + encodeURIComponent(date) : ''}${store.trafficSelection.crawlers ? '' : '&crawlers=0'}`);
   } catch (error) {
     result.error = error.message;
   } finally {
@@ -98,7 +98,7 @@ export function pageOverview(key, daily = false) {
       <span>${tHtml('Page {page} of {pages}', {page: number(selection.page), pages: number(pageCount)})}</span>
       <button class="button secondary" data-goaccess-page="1" ${selection.page >= pageCount ? 'disabled' : ''}>${tHtml('Next page')}</button></div>
     </div>
-    <p class="muted goaccess-page-note">${daily ? tHtml('Visitors are daily estimates based on the logged address and browser. Bots can remain. Visitors are deduplicated within each page and across the day.') : tHtml('Log estimates may include bots, redirects and failed requests. Visitor counts are daily estimates and are not added across pages or URL variants.')}</p>
+    <p class="muted goaccess-page-note">${!selection.crawlers ? tHtml('A visitor counts when the browser does not name itself a crawler and has loaded a style sheet, script or font. Over several days a returning visitor counts once per day.') : daily ? tHtml('Visitors are daily estimates based on the logged address and browser. Bots can remain. Visitors are deduplicated within each page and across the day.') : tHtml('Log estimates may include bots, redirects and failed requests. Visitor counts are daily estimates and are not added across pages or URL variants.')}</p>
     ${selection.merged ? `<p class="muted goaccess-page-note">${tHtml('Combined paths add request counts. Visitors are shown only when a row has a single URL variant.')}</p>` : ''}`;
 }
 

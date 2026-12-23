@@ -31,6 +31,15 @@ MONTHS = {name: index for index, name in enumerate(
     ('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'), 1)}
 
 
+# Crawlers, monitors and scripts that name themselves. "compatible;" is how they
+# introduce themselves; browsers stopped sending it with Internet Explorer.
+CRAWLER_AGENT = re.compile(
+    r'bot|crawl|spider|slurp|fetch|scan|monitor|uptime|preview|headless|lighthouse|python|curl|wget|'
+    r'java/|go-http|okhttp|axios|facebookexternalhit|compatible;', re.IGNORECASE)
+# Browsers load these to show a page; crawlers posing as a browser usually read only the page.
+PAGE_RESOURCE = re.compile(r'\.(?:css|js|mjs|woff2?)$|/favicon[^/]*$', re.IGNORECASE)
+
+
 def line_date(match, timezone):
     offset = match[8]
     minutes = int(offset[1:3]) * 60 + int(offset[3:5])
@@ -53,6 +62,17 @@ def snapshot_lines(source, size=None):
         yield line.decode('utf-8', errors='replace')
 
 
+def day_counts(pages, visitors):
+    """Count one day's pages for the given visitors only."""
+    rows = []
+    for path, page in pages.items():
+        requests = [count for visitor, count in page['visitors'].items() if visitor in visitors]
+        if requests:
+            rows.append({'path': path, 'requests': sum(requests), 'visitors': len(requests), 'variants': 1})
+    rows.sort(key=lambda row: (-row['requests'], row['path']))
+    return {'requests': sum(row['requests'] for row in rows), 'visitors': len(visitors), 'rows': rows}
+
+
 def daily_statistics(log, *, today=None, timezone='Europe/Berlin', days=30):
     zone = ZoneInfo(timezone)
     today = today or dt.datetime.now(zone).date()
@@ -63,7 +83,8 @@ def daily_statistics(log, *, today=None, timezone='Europe/Berlin', days=30):
     identities = set()
     secret = secrets.token_bytes(32)
     visitors = defaultdict(set)
-    pages = defaultdict(lambda: defaultdict(lambda: {'requests': 0, 'visitors': set()}))
+    pages = defaultdict(lambda: defaultdict(lambda: {'visitors': defaultdict(int)}))
+    browsers = set()
     first_date = None
     invalid = 0
     parsed = 0
@@ -108,17 +129,23 @@ def daily_statistics(log, *, today=None, timezone='Europe/Berlin', days=30):
                     if date > today:
                         continue
                     first_date = min(first_date, date) if first_date else date
-                    if date < start or match[9] != 'GET' or not 200 <= int(match[11]) < 300:
+                    status = int(match[11])
+                    if match[9] != 'GET' or not (200 <= status < 300 or status == 304):
                         continue
-                    path_value = cached_path(match[10])
-                    if path_value is None:
+                    # Any retained day counts: a returning browser takes its styles from its cache.
+                    resource = PAGE_RESOURCE.search(match[10].partition('?')[0])
+                    path_value = cached_path(match[10]) if date >= start and status != 304 else None
+                    if not resource and path_value is None:
                         continue
                     # No IP address, agent string or stable visitor identifier is exported.
                     visitor = hmac.digest(secret, (match[1] + '\0' + match[12]).encode(), hashlib.sha256)
+                    if resource and match[12].strip('- ') and not CRAWLER_AGENT.search(match[12]):
+                        browsers.add(visitor)
+                    if path_value is None:
+                        continue
                     visitors[date].add(visitor)
                     page = pages[date][path_value]
-                    page['requests'] += 1
-                    page['visitors'].add(visitor)
+                    page['visitors'][visitor] += 1
 
     if invalid and not parsed:
         raise ValueError('Unsupported access log format')
@@ -127,11 +154,9 @@ def daily_statistics(log, *, today=None, timezone='Europe/Berlin', days=30):
     result = []
     for offset in range((today - available_start).days + 1):
         date = available_start + dt.timedelta(days=offset)
-        rows = [{'path': path, 'requests': value['requests'], 'visitors': len(value['visitors']), 'variants': 1}
-                for path, value in pages[date].items()]
-        rows.sort(key=lambda row: (-row['requests'], row['path']))
-        result.append({'date': date.isoformat(), 'requests': sum(row['requests'] for row in rows),
-                       'visitors': len(visitors[date]), 'rows': rows, 'partial': bool(invalid)})
+        result.append({'date': date.isoformat(), **day_counts(pages[date], visitors[date]),
+                       'withoutCrawlers': day_counts(pages[date], visitors[date] & browsers),
+                       'partial': bool(invalid)})
     return {'timezone': timezone, 'scope': 'successful-content-get', 'includesCurrentLog': current_read,
             'generatedAt': dt.datetime.now(dt.timezone.utc).isoformat(), 'days': result}
 

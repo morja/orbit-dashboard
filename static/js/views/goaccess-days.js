@@ -17,25 +17,42 @@ export function formatDay(date) {
   return new Intl.DateTimeFormat(locale(), {year: 'numeric', month: 'short', day: 'numeric'}).format(new Date(date + 'T12:00:00'));
 }
 
+/* The saved days as chosen: with every request, or without crawlers where the export tells them apart. */
+function visibleDays(report) {
+  const days = report?.daily?.days || [];
+  if (store.trafficSelection.crawlers) return days;
+  return days.filter(day => day.withoutCrawlers).map(day => ({...day, ...day.withoutCrawlers}));
+}
+
+/* GoAccess totals include crawlers, so the 7 and 30 day ranges add up the daily statistics instead. */
+export function rangeWithoutCrawlers(report) {
+  const days = visibleDays(report).slice(-Number(store.trafficSelection.period));
+  const total = key => days.reduce((sum, day) => sum + day[key], 0);
+  return {daily: true, missing: !days.length, pagesAvailable: !!days.length,
+    dataStart: days[0]?.date, dataEnd: days.at(-1)?.date,
+    summary: days.length ? {requests: total('requests'), visitors: total('visitors')} : {}};
+}
+
 export function dailyWindow(report) {
   const date = selectedDate(report);
-  const day = report?.daily?.days.find(day => day.date === date);
+  const day = visibleDays(report).find(day => day.date === date);
   return {daily: true, date, missing: !day, pagesAvailable: !!day?.pagesAvailable,
     summary: {requests: day?.requests, visitors: day?.visitors}};
 }
 
 export function dailyChart(report) {
   const daily = report?.daily;
-  if (!daily?.days.length) return '';
+  const saved = visibleDays(report);
+  if (!saved.length) return '';
   const selection = store.trafficSelection;
   const today = selectedDate({...report, daily});
   const cutoff = selection.period === '7' ? 7 : 30;
-  const days = daily.days.slice(-cutoff);
+  const days = saved.slice(-cutoff);
   const highest = days.reduce((max, day) => Math.max(max, day.visitors), 1);
   const number = value => Number(value).toLocaleString(locale());
   return markup`<div class="goaccess-daily">
     <div class="section-heading"><h2>${tHtml('Visitors by day')}</h2><span>${daily.timezone ? escape(daily.timezone) : tHtml('Report dates')}</span></div>
-    <p class="muted goaccess-page-note">${daily.scope === 'successful-content-get' ? tHtml('Estimated visitors to successful content pages. Select a day to see its pages.') : tHtml('These daily totals include all requests and bots. Page details need a daily server export.')}</p>
+    <p class="muted goaccess-page-note">${!selection.crawlers ? tHtml('Estimated visitors without crawlers. Select a day to see its pages.') : daily.scope === 'successful-content-get' ? tHtml('Estimated visitors to successful content pages. Select a day to see its pages.') : tHtml('These daily totals include all requests and bots. Page details need a daily server export.')}</p>
     <div class="goaccess-day-chart" role="group" aria-label="${tHtml('Visitors by day')}">${days.map(day => {
       const date = formatDay(day.date);
       const label = tHtml('{date}: {visitors} visitors, {requests} requests', {date: escape(date), visitors: number(day.visitors), requests: number(day.requests)});

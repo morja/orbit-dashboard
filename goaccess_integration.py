@@ -53,23 +53,33 @@ class GoAccessCache:
         except OSError:
             return None
 
-    def pages(self, identifier, period='all', date=None):
+    def pages(self, identifier, period='all', date=None, crawlers=True):
         # Read only the saved report. Opening the page overview never uses SSH.
+        unavailable = {'available': False, 'rows': [], 'requests': 0, 'partial': False}
         if date is not None:
-            unavailable = {'available': False, 'rows': [], 'requests': 0, 'partial': False}
             if not isinstance(date, str) or not re.fullmatch(r'\d{4}-\d{2}-\d{2}', date):
                 return unavailable
-            report = next((item for item in self.read()['reports'] if item['id'] == identifier), {})
-            filename = report.get('dailyFile', '')
-            if not re.fullmatch(r'[a-f0-9]{64}\.json', filename):
-                return unavailable
-            try:
-                daily = json.loads((self.directory / filename).read_text())
-                day = next((day for day in daily['days'] if day['date'] == date), None)
-                return {'available': True, **day} if day else unavailable
-            except (OSError, ValueError, KeyError):
-                return unavailable
+            day = next((day for day in self.days(identifier) if day['date'] == date), None)
+            if day and not crawlers:
+                counts = pages_without_crawlers([day])
+                return {'available': True, 'partial': day['partial'], **counts} if counts else unavailable
+            return {'available': True, **day} if day else unavailable
+        if not crawlers:
+            # GoAccess reports cannot tell crawlers apart; the daily statistics can.
+            days = self.days(identifier)[-int(period):] if period in ('7', '30') else []
+            counts = pages_without_crawlers(days)
+            return {'available': True, 'partial': any(day['partial'] for day in days), **counts} if counts else unavailable
         return page_requests(self.report(identifier, period))
+
+    def days(self, identifier):
+        report = next((item for item in self.read()['reports'] if item['id'] == identifier), {})
+        filename = report.get('dailyFile', '')
+        if not re.fullmatch(r'[a-f0-9]{64}\.json', filename):
+            return []
+        try:
+            return json.loads((self.directory / filename).read_text())['days']
+        except (OSError, ValueError, KeyError):
+            return []
 
     def refresh(self, config):
         if not config['enabled']:
@@ -115,8 +125,7 @@ class GoAccessCache:
                     name = hashlib.sha256(body).hexdigest() + '.json'
                     self._write(name, body)
                     metadata['dailyFile'] = name
-                    metadata['daily'] = {**daily, 'days': [{key: value for key, value in day.items() if key != 'rows'}
-                                                         for day in daily['days']]}
+                    metadata['daily'] = {**daily, 'days': [without_rows(day) for day in daily['days']]}
                 if item.get('html'):
                     html = base64.b64decode(item['html'], validate=True)
                     if len(html) > 10_000_000:
@@ -181,6 +190,58 @@ class GoAccessCache:
                 os.unlink(temporary)
 
 
+def validate_day_counts(day):
+    """Accept one consistent set of day and page counts."""
+    if not isinstance(day, dict):
+        raise ValueError('Invalid daily report counts')
+    counts = [day.get('requests'), day.get('visitors')]
+    if any(type(number) is not int or not 0 <= number <= 9_007_199_254_740_991 for number in counts):
+        raise ValueError('Invalid daily report counts')
+    if counts[1] > counts[0]:
+        raise ValueError('Invalid daily report counts')
+    rows = day.get('rows')
+    if not isinstance(rows, list) or len(rows) > 100_000:
+        raise ValueError('Invalid daily report pages')
+    paths = set()
+    normalized = []
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError('Invalid daily page')
+        path = row.get('path')
+        if content_path(path) != path or path is None or path in paths:
+            raise ValueError('Invalid daily page path')
+        paths.add(path)
+        hits, visitors = row.get('requests'), row.get('visitors')
+        if any(type(number) is not int or not 0 <= number <= 9_007_199_254_740_991 for number in (hits, visitors)) or visitors > hits:
+            raise ValueError('Invalid daily page counts')
+        normalized.append({'path': path, 'requests': hits, 'visitors': visitors, 'variants': 1})
+    if (sum(row['requests'] for row in normalized) != counts[0]
+            or any(row['visitors'] > counts[1] for row in normalized)
+            or counts[1] > sum(row['visitors'] for row in normalized)):
+        raise ValueError('Inconsistent daily report counts')
+    return {'requests': counts[0], 'visitors': counts[1], 'rows': normalized}
+
+
+def without_rows(day):
+    """The day's totals for the overview; page rows stay in the cached daily file."""
+    return {key: without_rows(value) if key == 'withoutCrawlers' else value
+            for key, value in day.items() if key != 'rows'}
+
+
+def pages_without_crawlers(days):
+    """Add up page counts over days. Visitors are daily estimates, so a returning one counts again."""
+    days = [day['withoutCrawlers'] for day in days if day.get('withoutCrawlers')]
+    if not days:
+        return None
+    pages = {}
+    for row in (row for day in days for row in day['rows']):
+        page = pages.setdefault(row['path'], {'path': row['path'], 'requests': 0, 'visitors': 0, 'variants': 1})
+        page['requests'] += row['requests']
+        page['visitors'] += row['visitors']
+    return {'requests': sum(day['requests'] for day in days), 'visitors': sum(day['visitors'] for day in days),
+            'rows': sorted(pages.values(), key=lambda page: (-page['requests'], page['path']))}
+
+
 def validate_daily(value):
     if not isinstance(value, dict) or value.get('scope') != 'successful-content-get':
         raise ValueError('Invalid daily report')
@@ -212,33 +273,15 @@ def validate_daily(value):
             raise ValueError('Invalid daily report date')
         datetime.date.fromisoformat(date)
         seen.add(date)
-        counts = [day.get('requests'), day.get('visitors')]
-        if any(type(number) is not int or not 0 <= number <= 9_007_199_254_740_991 for number in counts):
+        if type(day.get('partial', False)) is not bool:
             raise ValueError('Invalid daily report counts')
-        if counts[1] > counts[0] or type(day.get('partial', False)) is not bool:
-            raise ValueError('Invalid daily report counts')
-        rows = day.get('rows')
-        if not isinstance(rows, list) or len(rows) > 100_000:
-            raise ValueError('Invalid daily report pages')
-        paths = set()
-        normalized = []
-        for row in rows:
-            if not isinstance(row, dict):
-                raise ValueError('Invalid daily page')
-            path = row.get('path')
-            if content_path(path) != path or path is None or path in paths:
-                raise ValueError('Invalid daily page path')
-            paths.add(path)
-            hits, visitors = row.get('requests'), row.get('visitors')
-            if any(type(number) is not int or not 0 <= number <= 9_007_199_254_740_991 for number in (hits, visitors)) or visitors > hits:
-                raise ValueError('Invalid daily page counts')
-            normalized.append({'path': path, 'requests': hits, 'visitors': visitors, 'variants': 1})
-        if (sum(row['requests'] for row in normalized) != counts[0]
-                or any(row['visitors'] > counts[1] for row in normalized)
-                or counts[1] > sum(row['visitors'] for row in normalized)):
-            raise ValueError('Inconsistent daily report counts')
-        clean.append({'date': date, 'requests': counts[0], 'visitors': counts[1], 'rows': normalized,
-                      'partial': day.get('partial', False), 'pagesAvailable': True})
+        entry = {'date': date, **validate_day_counts(day), 'partial': day.get('partial', False), 'pagesAvailable': True}
+        # Optional: exports prepared before crawlers were told apart do not have it.
+        if day.get('withoutCrawlers') is not None:
+            entry['withoutCrawlers'] = validate_day_counts(day['withoutCrawlers'])
+            if any(entry['withoutCrawlers'][key] > entry[key] for key in ('requests', 'visitors')):
+                raise ValueError('Inconsistent daily report counts')
+        clean.append(entry)
     return {'scope': 'successful-content-get', 'timezone': timezone, 'includesCurrentLog': value['includesCurrentLog'],
             'generatedAt': generated, 'days': sorted(clean, key=lambda day: day['date'])}
 

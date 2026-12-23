@@ -133,6 +133,31 @@ const assert=require('node:assert/strict');
   assert.equal(await page.locator('.goaccess-page-table').count(), 0);
   await page.locator('#goaccess-period').selectOption('today');
   await page.waitForSelector('.goaccess-page-table');
+  // Without crawlers: daily statistics replace the GoAccess totals, chart and page list.
+  await page.locator('#goaccess-crawlers').check();
+  await page.waitForFunction(() => document.querySelector('.goaccess-page-metrics dd')?.textContent === '2');
+  await page.locator('#goaccess-period').selectOption('30');
+  await page.waitForFunction(() => document.querySelector('.goaccess-page-metrics dd')?.textContent === '60');
+  assert.equal(await page.locator('.goaccess-page-metrics dd').nth(1).innerText(), '30');
+  assert.equal(await page.locator('.goaccess-page-table tbody tr').count(), 1);
+  assert.equal(await page.locator('[data-goaccess-report="demo"] dd').last().innerText(), '30');
+  assert.equal(await page.locator('[data-goaccess-report="legacy"] dd').last().innerText(), '—');
+  assert.equal(await page.locator('[data-goaccess-mode="technical"]').isDisabled(), true);
+  assert.equal(await page.locator('#goaccess-period option[value="all"]').evaluate(option => option.disabled), true);
+  assert.equal(await page.evaluate(() => localStorage.getItem('orbit-traffic-crawlers')), 'false');
+  await page.evaluate(async () => {
+   Object.assign((await import('/js/store.js')).store.data.config, {language: 'de'});
+   (await import('/js/render.js')).render({force: true});
+  });
+  await page.setViewportSize({width: 390, height: 1000});
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+  await page.screenshot({path: '/tmp/orbit-crawlers-390.png'});
+  await page.setViewportSize({width: 1440, height: 1000});
+  await page.screenshot({path: '/tmp/orbit-crawlers-1440.png'});
+  await page.locator('#goaccess-crawlers').uncheck();
+  await page.waitForFunction(() => document.querySelector('.goaccess-page-metrics dd')?.textContent.replace(/\D/g, '') === '3922');
+  await page.locator('#goaccess-period').selectOption('today');
+  await page.waitForSelector('.goaccess-page-table');
   for (const language of ['en', 'de']) {
    for (const theme of ['light', 'dark']) {
     for (const width of [1440, 390]) {

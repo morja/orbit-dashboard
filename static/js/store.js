@@ -16,7 +16,7 @@ export const store = {
   selectedServer: null,
   // ID of the custom page shown by the #page route.
   selectedPage: null,
-  trafficSelection: {report: null, period: '30', date: '', mode: 'pages', query: '', sort: 'requests', merged: false, page: 1},
+  trafficSelection: {report: null, period: '30', date: '', mode: 'pages', query: '', sort: 'requests', merged: false, crawlers: true, page: 1},
   integrationLists: {
     ddev: {query: '', status: 'all', sort: 'name', direction: 'asc'},
     containers: {query: '', status: 'all', scope: 'all', sort: 'name', direction: 'asc'},

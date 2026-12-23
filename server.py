@@ -1004,7 +1004,8 @@ class Handler(BaseHTTPRequestHandler):
         pages = re.fullmatch(r"/api/goaccess/pages/([a-z0-9-]+)", path)
         if pages:
             query = parse_qs(urlparse(self.path).query)
-            return self.send(self.server.dashboard.goaccess.pages(pages[1], query.get('period', ['all'])[0], query.get('date', [None])[0]))
+            return self.send(self.server.dashboard.goaccess.pages(pages[1], query.get('period', ['all'])[0], query.get('date', [None])[0],
+                                                              crawlers=query.get('crawlers', ['1'])[0] != '0'))
         report = re.fullmatch(r"/api/goaccess/reports/([a-z0-9-]+)", path)
         if report:
             query = parse_qs(urlparse(self.path).query)

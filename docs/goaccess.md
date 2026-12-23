@@ -102,6 +102,24 @@ panel. They cannot provide the URLs visited on each day. Orbit clearly labels th
 fallback as all traffic and explains that page details require the daily export.
 It never presents aggregate URL counts as a daily breakdown.
 
+### Without crawlers
+
+**Without crawlers** in the toolbar shows the cards, the chart and the page table without
+crawlers; the choice is kept in this browser. It uses only the daily statistics, so it
+covers up to 30 days; **All available history** and the technical report are off meanwhile.
+The 7 and 30 day ranges add up the saved days, and a returning visitor counts once per day.
+
+The nightly run tells visitors apart by two signs. A visitor is left out when the user agent
+names a crawler, monitor or script, or is missing. A visitor is also left out when the same
+address and user agent never loaded a style sheet, script, web font or favicon in the
+retained logs, because crawlers posing as a browser usually read only the page. Any retained
+day counts, since a returning browser takes these files from its cache. It stays an estimate:
+crawlers that run a full browser remain, and people are missed when their address changed
+since the files were cached, or on sites whose pages carry all styles inline.
+
+Exports prepared before this version have no such counts; Orbit then says so instead of
+showing zero. Update the server with the installer described below.
+
 ### Optional server export extension
 
 `goaccess_daily.py` reads current and rotated combined-format logs, including gzip
@@ -202,7 +220,8 @@ export before downloading it into Orbit.
 The optional per-report `daily` protocol field contains `scope` set to
 `successful-content-get`, an IANA `timezone`, `includesCurrentLog`, a timezone-aware
 `generatedAt`, and `days`. Each day has an ISO `date`, `requests`, `visitors`, optional
-`partial`, and `rows` with `path`, `requests` and `visitors`. Counts must be
+`partial`, optional `withoutCrawlers` with its own `requests`, `visitors` and `rows`,
+and `rows` with `path`, `requests` and `visitors`. Counts must be
 nonnegative integers. Day request totals must equal the sum of page requests;
 day visitors must be consistent with the per-page estimates. Import validation
 rejects malformed dates, duplicate dates/paths, technical paths and inconsistent

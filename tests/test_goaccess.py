@@ -40,6 +40,37 @@ class GoAccessTests(unittest.TestCase):
                     cache.refresh(self.config())
             self.assertEqual(cache.read(), before)
 
+    def test_pages_without_crawlers_add_up_days_and_older_exports_stay_unavailable(self):
+        payload = self.payload()
+        daily = self.daily()
+        people = {'requests': 1, 'visitors': 1, 'rows': [{'path': '/en/page', 'requests': 1, 'visitors': 1}]}
+        daily['days'][0]['withoutCrawlers'] = people
+        daily['days'].append({**copy.deepcopy(daily['days'][0]), 'date': '2026-10-20'})
+        payload['reports'][0]['daily'] = daily
+        with tempfile.TemporaryDirectory() as directory:
+            cache = GoAccessCache(directory)
+
+            def refresh():
+                with patch('goaccess_integration.subprocess.run', return_value=SimpleNamespace(returncode=0, stdout=json.dumps(payload).encode())):
+                    return cache.refresh(self.config())
+
+            data = refresh()
+            self.assertEqual(data['reports'][0]['daily']['days'][0]['withoutCrawlers'], {'requests': 1, 'visitors': 1})
+            week = cache.pages('site', '7', crawlers=False)
+            self.assertEqual((week['requests'], week['visitors'], week['rows'][0]['requests']), (2, 2, 2))
+            self.assertEqual(cache.pages('site', date='2026-10-21', crawlers=False)['requests'], 1)
+            self.assertEqual(cache.pages('site', date='2026-10-21')['requests'], 5)
+            self.assertFalse(cache.pages('site', 'all', crawlers=False)['available'])
+
+            for day in daily['days']:
+                del day['withoutCrawlers']
+            refresh()
+            self.assertFalse(cache.pages('site', '7', crawlers=False)['available'])
+
+        daily['days'][0]['withoutCrawlers'] = {'requests': 6, 'visitors': 1, 'rows': [{'path': '/en/page', 'requests': 6, 'visitors': 1}]}
+        with self.assertRaises(ValueError):
+            validate_daily(daily)
+
     def test_daily_export_rejects_invalid_dates_paths_and_counts(self):
         for key, value in [('date', '2026-02-31'), ('requests', True), ('visitors', 100), ('partial', 'false')]:
             daily = self.daily()

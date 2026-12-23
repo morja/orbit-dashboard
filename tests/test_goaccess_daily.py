@@ -36,6 +36,27 @@ class DailyStatisticsTests(unittest.TestCase):
             self.assertNotIn('Browser', text)
             self.assertNotIn('utm_source', text)
 
+    def test_crawlers_are_left_out_by_name_and_by_missing_page_resources(self):
+        with tempfile.TemporaryDirectory() as directory:
+            log = Path(directory) / 'access.log'
+            earlier = '20/Oct/2026:10:00:00 +0200'
+            log.write_text(
+                # A browser that took the styles from its cache today, but loaded them yesterday.
+                line('/build/app.css', date=earlier) + line() + line('/en/other') +
+                # Revalidated styles count as well.
+                line(ip='192.0.2.2') + line('/build/app.js', ip='192.0.2.2', status=304) +
+                # Poses as a browser, but reads only the page.
+                line(ip='192.0.2.3') +
+                # Names itself, even though it loads the styles.
+                line(ip='192.0.2.4', agent='ExampleBot/1.0') + line('/build/app.css', ip='192.0.2.4', agent='ExampleBot/1.0'))
+            result = validate_daily(daily_statistics(log, today=dt.date(2026, 10, 21)))
+            today = result['days'][-1]
+            self.assertEqual((today['requests'], today['visitors']), (5, 4))
+            people = today['withoutCrawlers']
+            self.assertEqual((people['requests'], people['visitors']), (3, 2))
+            self.assertEqual(people['rows'][0], {'path': '/en/article', 'requests': 2, 'visitors': 2, 'variants': 1})
+            self.assertEqual(result['days'][0]['withoutCrawlers'], {'requests': 0, 'visitors': 0, 'rows': []})
+
     def test_calendar_day_uses_berlin_offset_including_dst(self):
         with tempfile.TemporaryDirectory() as directory:
             log = Path(directory) / 'access.log'

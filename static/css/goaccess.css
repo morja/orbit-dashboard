@@ -45,6 +45,7 @@
 .goaccess-actions > .button { padding: 6px 10px; font-size: var(--font-secondary); }
 .goaccess-period { display: flex; align-items: center; gap: 8px; font-size: var(--font-secondary); }
 .goaccess-period select { width: auto; padding: 5px 8px; font: inherit; color: var(--text); background: var(--paper); border: 1px solid var(--line); border-radius: calc(var(--radius) / 2); }
+.goaccess-crawlers input { margin: 0; accent-color: var(--green); }
 .goaccess-footnote { margin-block: 12px; }
 .goaccess-footnote p { margin: 3px 0; font-size: var(--font-caption); }
 .goaccess-report { width: 100%; min-height: 75vh; border: 0; background: white; }
