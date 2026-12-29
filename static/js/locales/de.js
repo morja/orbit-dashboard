@@ -149,7 +149,7 @@ export default {
   "Scheduled tasks from T3 Code could not be read. Its data format may have changed.": "Geplante Aufgaben aus T3 Code konnten nicht gelesen werden. Möglicherweise hat sich das Datenformat geändert.",
   "The service descriptions file could not be read. Check its path under Settings → Tools.": "Die Datei mit Dienstbeschreibungen konnte nicht gelesen werden. Prüfe den Pfad unter Einstellungen → Tools.",
   "Favorite services": "Favorisierte Dienste",
-  "Waiting for next start": "Wartet auf nächsten Start",
+  "Waiting": "Wartet",
   "Last run failed": "Letzte Ausführung fehlgeschlagen",
   "Not loaded": "Nicht geladen",
   "Scheduled": "Geplant",

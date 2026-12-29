@@ -1,5 +1,11 @@
 /* Color palettes share the existing layout and semantic status colors. */
 
+/* Neutral badges follow each palette instead of Orbit's green-grey. */
+:root[data-palette]:not([data-palette="orbit"]) {
+  --grey-bg: var(--hover);
+  --grey-text: var(--muted);
+}
+
 :root[data-palette="ocean"] {
   --bg: #f1f5f8;
   --paper: #ffffff;

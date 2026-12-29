@@ -2,8 +2,11 @@
 .services-panel { min-width: 0; }
 .services-panel table { width: 100%; table-layout: fixed; white-space: normal; }
 .services-panel th:first-child { width: 48px; }
-.services-panel th:nth-child(3) { width: 19%; }
-.services-panel th:nth-child(4) { width: 21%; }
+/* Rows stack by the width of the table itself, which also depends on sidebar and zoom. */
+.services-panel .table-wrap { container-type: inline-size; }
+.services-panel th:nth-child(3) { width: 15%; }
+.services-panel th:nth-child(4) { width: 12%; }
+.services-panel th:nth-child(5) { width: 17%; }
 .services-panel th:last-child { width: 88px; }
 .services-panel th, .services-panel td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
 .services-panel td { padding: 7px 10px; line-height: 1.35; }
@@ -14,7 +17,7 @@
 /* The row says what a service does; at most two lines, the full text is in Details. */
 .services-panel .service-name p { display: -webkit-box; margin: .15rem 0 0; overflow: hidden; color: var(--text); font-size: var(--font-secondary); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 /* Hues stay clear of red and amber, which mean failure and warning. */
-.service-tag { --tag-hue: 248; display: inline-block; margin-left: .4rem; padding: 1px 7px; border: 1px solid transparent; border-radius: 6px; background: oklch(var(--tag-paper-lightness) .045 var(--tag-hue)); color: oklch(var(--tag-ink-lightness) .085 var(--tag-hue)); font: inherit; font-size: var(--font-caption); white-space: nowrap; cursor: pointer; }
+.service-tag { --tag-hue: 248; display: inline-block; margin: 0 .35rem .2rem 0; padding: 1px 7px; border: 1px solid transparent; border-radius: 6px; background: oklch(var(--tag-paper-lightness) .045 var(--tag-hue)); color: oklch(var(--tag-ink-lightness) .085 var(--tag-hue)); font: inherit; font-size: var(--font-caption); white-space: nowrap; cursor: pointer; }
 .service-tag[data-tag-color="2"] { --tag-hue: 318; }
 .service-tag[data-tag-color="3"] { --tag-hue: 200; }
 .service-tag[data-tag-color="4"] { --tag-hue: 293; }
@@ -23,6 +26,9 @@
 .service-tag[data-tag-color="7"] { --tag-hue: 225; }
 .service-tag[data-tag-color="8"] { --tag-hue: 270; }
 .service-tag:hover, .service-tag[aria-pressed="true"] { border-color: currentColor; }
+.services-panel .last-favorite td { border-bottom: 2px solid var(--line-strong); }
+.services-panel [data-service-favorite][aria-pressed="true"] { color: var(--accent-text); }
+.service-resting { color: var(--muted); }
 .service-kind { margin-left: .5rem; color: var(--muted); font-size: var(--font-caption); white-space: nowrap; }
 .services-panel td .button { padding: 4px 8px; font-size: var(--font-secondary); line-height: 1.3; }
 .services-panel td .icon-button { width: 24px; height: 24px; }
@@ -50,17 +56,23 @@
 .services-panel .integration-toolbar input[type="checkbox"] { width: auto; }
 .services-panel .integration-toolbar select { background: var(--soft); border-color: var(--line-strong); }
 
-@media (max-width: 650px) {
+@container (max-width: 640px) {
   /* Stack each row, so a narrow window needs no horizontal scrolling. */
   .services-panel thead { display: none; }
   .services-panel table, .services-panel tbody { display: block; }
   .services-panel tr { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px; border-bottom: 1px solid var(--line-soft); }
   .services-panel tr:last-child { border-bottom: 0; }
-  .services-panel tr td { padding: 0; border: 0; }
+  .services-panel tr.last-favorite { border-bottom: 2px solid var(--line-strong); }
+  .services-panel tr td, .services-panel tr.last-favorite td { padding: 0; border: 0; }
   .services-panel tr td[colspan] { grid-column: 1 / -1; }
   .services-panel .service-action { grid-area: 1 / 3; }
+  .services-panel .service-tags { grid-column: 2 / -1; }
+  .services-panel .service-tags:empty { display: none; }
   .services-panel .service-status { grid-column: 2 / -1; }
   .services-panel .service-schedule { grid-column: 2 / -1; }
+}
+
+@media (max-width: 650px) {
   .services-panel .integration-toolbar { align-items: stretch; }
   .service-facts { grid-template-columns: 1fr; gap: .3rem; }
   .service-facts dd { margin-bottom: .25rem; }

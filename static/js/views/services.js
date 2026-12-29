@@ -8,7 +8,11 @@ import { formatMoment, scheduleLabel } from '../schedule.js';
 import { defaultServicesSelection, store } from '../store.js';
 import { notify } from '../toast.js';
 
-const statusLabels = {running: 'Running', active: 'Active', waiting: 'Waiting for next start', failed: 'Last run failed', paused: 'Paused', completed: 'Completed', disabled: 'Disabled', not_loaded: 'Not loaded', unknown: 'Unknown', scheduled: 'Scheduled'};
+const statusLabels = {running: 'Running', active: 'Active', waiting: 'Waiting', failed: 'Last run failed', paused: 'Paused', completed: 'Completed', disabled: 'Disabled', not_loaded: 'Not loaded', unknown: 'Unknown', scheduled: 'Scheduled'};
+// Failures first, then what is busy, then what rests.
+const statusOrder = ['failed', 'running', 'active', 'waiting', 'scheduled', 'paused', 'completed', 'disabled', 'not_loaded', 'unknown'];
+// Usual or resting states stay plain text, so the colored badges stand out.
+const badgeColors = {failed: 'red', running: '', active: '', paused: 'gray'};
 const originLabels = {own: 'My services', third_party: 'Third party', apple: 'Apple'};
 const kindLabels = {launchd: 'launchd', cron: 'Cron', t3: 'T3 Code'};
 const preference = row => store.data.config.service_preferences?.[row.id] || {};
@@ -30,6 +34,32 @@ function serviceTags() {
   return [...new Set((store.data.services?.items || []).flatMap(rowTags))].sort((a, b) => a.localeCompare(b, 'en'));
 }
 
+const compareText = (a, b) => a.localeCompare(b, locale(), {numeric: true});
+const comparisons = {
+  name: (a, b) => compareText(title(a), title(b)),
+  tag: (a, b) => compareText(rowTags(a)[0], rowTags(b)[0]),
+  status: (a, b) => statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status),
+};
+
+// Favorites lead every order; rows without a tag follow the tagged ones in both directions.
+function compareRows(a, b) {
+  const {sort, direction} = store.servicesSelection;
+  const favorites = Number(!!preference(b).favorite) - Number(!!preference(a).favorite);
+  if (favorites) return favorites;
+  const untagged = sort === 'tag' ? Number(!rowTags(a).length) - Number(!rowTags(b).length) : 0;
+  if (untagged) return untagged;
+  const order = sort === 'tag' && !rowTags(a).length ? 0 : comparisons[sort](a, b);
+  return (direction === 'desc' ? -order : order) || comparisons.name(a, b);
+}
+
+function columnHeader(label, key) {
+  const {sort, direction} = store.servicesSelection;
+  const active = sort === key;
+  const ascending = direction === 'asc';
+  return markup`<th aria-sort="${active ? (ascending ? 'ascending' : 'descending') : 'none'}">
+    <button class="column-sort" data-service-sort="${key}">${escape(label)}<span aria-hidden="true">${active ? (ascending ? '↑' : '↓') : '↕'}</span></button></th>`;
+}
+
 function runTimes(row) {
   if (row.kind !== 't3') return '';
   return markup`${row.next_run && markup`<small>${tHtml('Next: {time}', {time: escape(formatMoment(row.next_run))})}</small>`}
@@ -37,8 +67,10 @@ function runTimes(row) {
 }
 
 // One place for the default, so opening the view and Reset filters show the same list.
+// The sort order is not a filter and stays as chosen.
 function selectServices(changes = {}) {
-  Object.assign(store.servicesSelection, defaultServicesSelection(), changes);
+  const {sort, direction} = store.servicesSelection;
+  Object.assign(store.servicesSelection, defaultServicesSelection(), {sort, direction}, changes);
 }
 
 function select(key, label, options) {
@@ -47,19 +79,19 @@ function select(key, label, options) {
   </select></label>`;
 }
 
-function rowMarkup(row, tags, activeTag) {
+function rowMarkup(row, tags, activeTag, lastFavorite) {
   const personal = preference(row);
   const about = description(row);
   // Without a description, say at least where the service comes from.
   const identity = [row.origin === 'apple' && t('Part of macOS'), row.name !== title(row) && row.name].filter(Boolean).join(' · ');
-  return markup`<tr data-service-id="${row.id}">
+  return markup`<tr data-service-id="${row.id}" class="${lastFavorite ? 'last-favorite' : ''}">
     <td class="service-star"><button class="icon-button" data-service-favorite="${row.id}" aria-label="${escape(t('Favorite'))}" aria-pressed="${String(!!personal.favorite)}">${personal.favorite ? '★' : '☆'}</button></td>
     <td class="service-name">
       <strong>${escape(title(row))}</strong>${row.kind === 'cron' && markup`<span class="service-kind">${escape(kindLabels[row.kind])}</span>`}
-      ${rowTags(row).map(tag => markup`<button class="service-tag" data-service-tag="${escape(tag)}" data-tag-color="${tags.indexOf(tag) % tagColors + 1}" aria-pressed="${String(tag === activeTag)}">${escape(tag)}</button>`)}
       ${about ? markup`<p>${escape(about)}</p>` : identity && markup`<small>${escape(identity)}</small>`}
     </td>
-    <td class="service-status"><span class="badge ${row.status === 'failed' ? 'red' : ['running', 'active'].includes(row.status) ? '' : 'gray'}">${escape(t(statusLabels[row.status] || 'Unknown'))}</span>
+    <td class="service-tags">${rowTags(row).map(tag => markup`<button class="service-tag" data-service-tag="${escape(tag)}" data-tag-color="${tags.indexOf(tag) % tagColors + 1}" aria-pressed="${String(tag === activeTag)}">${escape(tag)}</button>`)}</td>
+    <td class="service-status"><span class="${row.status in badgeColors ? `badge ${badgeColors[row.status]}` : 'service-resting'}">${escape(t(statusLabels[row.status] || 'Unknown'))}</span>
       ${row.status === 'failed' && row.exit_code != null && markup`<small class="service-failed">${tHtml('Exit code')} ${row.exit_code}</small>`}
       ${row.status === 'paused' && row.last_status === 'failed' && markup`<small class="service-failed">${tHtml('Last run failed')}</small>`}</td>
     <td class="service-schedule">${escape(scheduleLabel(row.schedule))}${runTimes(row)}</td>
@@ -102,16 +134,19 @@ export function servicesView() {
   const tags = serviceTags();
   // A remembered tag may have left the descriptions file; it must not empty the list.
   const activeTag = tags.includes(selection.tag) ? selection.tag : 'all';
+  // Personal services nearly all run as the user; a hidden filter must not apply.
+  const showScope = selection.origin !== 'own';
   const rows = data.items.filter(row => {
     const personal = preference(row);
     return (!selection.favorites || personal.favorite) &&
       (selection.origin === 'all' || origin(row) === selection.origin) &&
       (activeTag === 'all' || rowTags(row).includes(activeTag)) &&
-      (selection.scope === 'all' || row.scope === selection.scope) &&
+      (!showScope || selection.scope === 'all' || row.scope === selection.scope) &&
       (selection.kind === 'all' || row.kind === selection.kind) &&
       (selection.status === 'all' || row.status === selection.status) &&
       [row.name, row.display_name, row.program, row.script, row.path, personal.description, row.about?.short, row.about?.what, ...rowTags(row)].join(' ').toLocaleLowerCase(locale()).includes(selection.query.toLocaleLowerCase(locale()));
-  }).sort((a, b) => title(a).localeCompare(title(b), locale(), {numeric: true}));
+  }).sort(compareRows);
+  const favoriteCount = rows.filter(row => preference(row).favorite).length;
   const hiddenPersonal = selection.origin === 'own' && !rows.length ? data.items.filter(isOwn).length : 0;
   const empty = hiddenPersonal
     ? markup`<p>${tHtml('{count} personal services are hidden by the other filters.', {count: hiddenPersonal})}</p><button class="button secondary" id="services-show-own">${tHtml('Show all my services')}</button>`
@@ -126,14 +161,14 @@ export function servicesView() {
         <label class="search-box"><input id="services-search" value="${escape(selection.query)}" placeholder="${escape(t('Search services …'))}" aria-label="${escape(t('Search services …'))}"></label>
         ${select('origin', t('Origin'), [...Object.entries(originLabels).map(([key, value]) => [key, t(value)]), ['all', t('All')]])}
         ${tags.length > 0 && select('tag', t('Tag'), [['all', t('All')], ...tags.map(tag => [tag, tag])])}
-        ${select('scope', t('Runs as'), [['all', t('All')], ['user', t('Current user')], ['system', t('System-wide')]])}
+        ${showScope && select('scope', t('Runs as'), [['all', t('All')], ['user', t('Current user')], ['system', t('System-wide')]])}
         ${select('kind', t('Type'), [['all', t('All')], ...Object.entries(kindLabels)])}
         ${select('status', t('Status'), [['all', t('All')], ...Object.entries(statusLabels).map(([key, value]) => [key, t(value)])])}
         <label><input type="checkbox" data-service-filter="favorites" ${selection.favorites ? 'checked' : ''}> ${tHtml('Favorites only')}</label>
         <button class="button secondary" id="services-reset">${tHtml('Reset filters')}</button>
       </div>
-      <div class="table-wrap"><table><thead><tr><th aria-label="${escape(t('Favorite'))}">☆</th><th>${tHtml('Name')}</th><th>${tHtml('Status')}</th><th>${tHtml('Schedule')}</th><th>${tHtml('Details')}</th></tr></thead>
-        <tbody>${rows.length ? rows.map(row => rowMarkup(row, tags, activeTag)) : markup`<tr><td colspan="5">${empty}</td></tr>`}</tbody>
+      <div class="table-wrap"><table><thead><tr><th aria-label="${escape(t('Favorite'))}">☆</th>${columnHeader(t('Name'), 'name')}${columnHeader(t('Tags'), 'tag')}${columnHeader(t('Status'), 'status')}<th>${tHtml('Schedule')}</th><th>${tHtml('Details')}</th></tr></thead>
+        <tbody>${rows.length ? rows.map((row, index) => rowMarkup(row, tags, activeTag, index === favoriteCount - 1 && index < rows.length - 1)) : markup`<tr><td colspan="6">${empty}</td></tr>`}</tbody>
       </table></div>
       <p class="scope">${tHtml('{shown} of {total} services', {shown: rows.length, total: data.items.length})}</p>
     </section>`;
@@ -180,6 +215,14 @@ export function bindServicesEvents(render) {
       // A second click on the active tag shows all tags again.
       store.servicesSelection.tag = store.servicesSelection.tag === tag ? 'all' : tag;
       render();
+    }
+    const column = event.target.closest('[data-service-sort]')?.dataset.serviceSort;
+    if (column) {
+      const selection = store.servicesSelection;
+      selection.direction = selection.sort === column && selection.direction === 'asc' ? 'desc' : 'asc';
+      selection.sort = column;
+      render();
+      content.querySelector(`[data-service-sort="${column}"]`)?.focus({preventScroll: true});
     }
     if (event.target.closest('#services-show-all')) {
       selectServices({origin: 'all'});

@@ -570,7 +570,7 @@ Keys under `mac` are `launchd:<label>`, `launchd-system:<label>` for definitions
 outside your home folder, `crontab:<command without redirections>` and
 `t3-task:<title>`. The row shows `short`, or up to two lines of `what`; the other
 fields appear under Details. `tags` holds up to three short labels, shown in color
-beside the name; click one, or use the Tag filter, to see only those services. T3 Code
+in their own column; click one, or use the Tag filter, to see only those services. T3 Code
 tasks get their tag automatically. Services listed under `mac` count as My services.
 `system` holds label patterns for software you did not set up; those texts do not
 change the origin. Other keys are ignored. A missing or invalid file gives a notice.
@@ -579,7 +579,10 @@ The file is read with each service check and never changed.
 ### Origin and filters
 
 The view opens with My services, and Reset filters returns to them; choose
-Origin → All for the complete list. Origin and execution scope are separate filters. Apple origin follows the system
+Origin → All for the complete list. Favorites come first, then services sorted by
+their first tag; click Name, Tags or Status to change the order, which Orbit
+remembers. Sorting by status puts failures first. Runs as is offered when
+Origin is not My services. Origin and execution scope are separate filters. Apple origin follows the system
 definition directory. My services includes everything listed in the descriptions
 file, T3 Code tasks, the current user's cron entries and
 launchd programs or scripts located in the user's home folder outside application
