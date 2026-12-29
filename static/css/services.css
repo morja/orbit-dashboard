@@ -41,18 +41,34 @@
 .favorite-services .service-summary .service-failed { color: var(--red); }
 .favorite-services .service-summary:hover strong { color: var(--accent-text); }
 
-#service-dialog { padding: 18px; }
-#service-form { display: grid; gap: .45rem; }
-#service-form h2 { margin: 0; font-size: var(--font-dialog-title); }
-#service-form p { margin: 0; font-size: var(--font-body); line-height: 1.4; }
-#service-form label { display: block; margin: 0; }
-#service-description { width: 100%; padding: .45rem; border: 1px solid var(--line-strong); border-radius: 9px; color: var(--ink); background: var(--soft); }
-#service-label { overflow-wrap: anywhere; font-weight: 550; }
-#service-form .service-about { margin-bottom: .6rem; }
-.service-facts { display: grid; grid-template-columns: 100px minmax(0, 1fr); gap: .25rem .7rem; font-size: var(--font-body); margin: .2rem 0; }
+/* Quiet, next to the name; the project itself is one click away. */
+.service-project { padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: var(--font-caption); text-align: left; overflow-wrap: anywhere; }
+.service-name .service-project { margin-left: .5rem; }
+button.service-project { cursor: pointer; }
+button.service-project:hover { color: var(--accent-text); text-decoration: underline; }
 
+/* Details: what it does, the switch, then facts in groups. Headings sit close to their own group. */
+#service-form h2 { margin: 0; overflow-wrap: anywhere; line-height: 1.2; }
+#service-form h3 { margin: 20px 0 7px; color: var(--ink); }
+#service-form p { margin: 0; font-size: var(--font-body); line-height: 1.5; }
+.service-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; font-size: var(--font-secondary); }
+.service-meta .service-tag { margin: 0; cursor: default; }
+.service-meta .service-tag:hover { border-color: transparent; }
+#service-form .service-about { margin-top: 12px; }
+.service-control { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 54px; margin-top: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }
+.service-control p { min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.service-control > div { display: flex; flex: none; gap: 8px; }
+.service-facts { display: grid; grid-template-columns: minmax(90px, max-content) minmax(0, 1fr); gap: 5px 16px; margin: 0; font-size: var(--font-body); line-height: 1.45; }
 .service-facts dt { color: var(--muted); }
 .service-facts dd { margin: 0; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+/* Paths look the same whether they come from launchd or from a description. */
+#service-form code { font: inherit; overflow-wrap: anywhere; }
+#service-form label { margin: 0 0 5px; color: var(--muted); }
+#service-description { width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 9px; color: var(--ink); background: var(--soft); font-size: var(--font-body); }
+.service-checks { display: flex; flex-wrap: wrap; gap: 6px 20px; margin-top: 12px; }
+#service-form .service-checks label { display: flex; align-items: center; gap: 7px; margin: 0; color: var(--text); font-size: var(--font-body); }
+.service-checks input { width: auto; margin: 0; }
+#service-form #service-ownership-hint { margin-top: 6px; font-size: var(--font-secondary); }
 .services-panel .integration-toolbar input[type="checkbox"] { width: auto; }
 .services-panel .integration-toolbar select { background: var(--soft); border-color: var(--line-strong); }
 
@@ -74,8 +90,9 @@
 
 @media (max-width: 650px) {
   .services-panel .integration-toolbar { align-items: stretch; }
-  .service-facts { grid-template-columns: 1fr; gap: .3rem; }
-  .service-facts dd { margin-bottom: .25rem; }
+  .service-facts { grid-template-columns: 1fr; gap: 1px; }
+  .service-facts dd { margin-bottom: 6px; }
+  .service-control { flex-direction: column; align-items: stretch; }
 }
 
-#service-form .dialog-actions { margin-top: .25rem; padding-top: .5rem; }
+#service-form .dialog-actions { margin-top: 20px; }

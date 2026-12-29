@@ -525,8 +525,11 @@ cannot parse. Any other unreadable definition is named in a notice.
 A loaded job with a PID is running. A loaded idle job with a nonzero last exit code
 is marked as a failed last run; otherwise it is waiting. Definitions absent from
 a readable runtime list are not loaded. Explicit runtime overrides identify disabled
-jobs; unavailable runtime data stays unknown. A successful exit code describes the
+jobs that are not loaded; unavailable runtime data stays unknown. A successful exit code describes the
 last reported process result, not application health. No last-run timestamp is inferred.
+
+A definition outside macOS itself whose script or program no longer exists is marked
+Script missing or Program missing; it is usually a leftover.
 
 Cron rows come from the current user's `crontab -l` and readable `/etc/crontab`.
 Other users' and root crontabs are not queried. Scheduled means a definition exists;
@@ -554,6 +557,8 @@ Settings → Tools (`service_descriptions_file`, an absolute path to a `.json` f
 {
   "mac": {
     "launchd:com.example.backup": {
+      "name": "Example backup",
+      "project": "example",
       "short": "Backs up the example project every night",
       "tags": ["Backup"],
       "what": "Longer explanation, shown under Details",
@@ -568,7 +573,9 @@ Settings → Tools (`service_descriptions_file`, an absolute path to a `.json` f
 
 Keys under `mac` are `launchd:<label>`, `launchd-system:<label>` for definitions
 outside your home folder, `crontab:<command without redirections>` and
-`t3-task:<title>`. The row shows `short`, or up to two lines of `what`; the other
+`t3-task:<title>`. `name` replaces the script or application name. `project` names the
+project the service belongs to; without it, Orbit uses the project folder that contains
+the script or program. Click the project to see it under Projects. The row shows `short`, or up to two lines of `what`; the other
 fields appear under Details. `tags` holds up to three short labels, shown in color
 in their own column; click one, or use the Tag filter, to see only those services. T3 Code
 tasks get their tag automatically. Services listed under `mac` count as My services.
@@ -594,3 +601,19 @@ appear on Overview. The table shows readable application, script or service name
 label, scope, process ID, last exit code and full program, script and configuration
 paths stay in Details. Names and paths remain searchable. A failed run shows its exit code in the table. These annotations stay in local settings and never alter job
 definitions. Checks use no sudo and never load, unload, start or stop services.
+
+### Turn a service on or off
+
+Details of My services has buttons for launchd agents defined in `~/Library/LaunchAgents`:
+
+- **Turn off** asks first, then unloads the agent (`launchctl bootout`) and disables it,
+  so it stays off after the next login.
+- **Turn on** enables and loads it (`launchctl enable`, `bootstrap`). An agent that runs
+  at login starts right away; a scheduled one waits for its next time.
+- **Run now** starts one run of an idle agent (`launchctl kickstart`) without changing
+  its schedule.
+
+Orbit does this only when you press a button and never edits the definition. System
+services, agents of applications in `/Library`, cron jobs and T3 Code tasks have no
+buttons. A service whose script is missing cannot be turned on.
+

@@ -29,12 +29,14 @@ class LocalServicesTest(unittest.TestCase):
                 if args[1] == 'print':
                     return output, 0
                 if args[1] == 'print-disabled':
-                    return '"disabled" => true', 0
+                    return '"disabled" => disabled\n"backup" => enabled', 0
                 return '# ignore\nTOKEN=secret\n0 3 * * * /bin/cleanup --token secret\n@reboot /bin/start\n', 0
 
             result = local_services.collect(command, home, [(home, 'user', 'third_party', 'gui/123')], 'darwin')
             states = {row['name']: row['status'] for row in result['items']}
             self.assertEqual(states, {'backup': 'waiting', 'failed': 'failed', 'disabled': 'disabled', 'unloaded': 'not_loaded', 'running': 'running', 'cleanup': 'scheduled', 'start': 'scheduled'})
+            # Only agents in the user's own LaunchAgents folder can be switched.
+            self.assertFalse(any(row.get('actions') for row in result['items']))
             self.assertNotIn('secret', str(result))
             self.assertEqual(result['items'][0]['schedule'], [{'type': 'interval', 'seconds': 300}])
             self.assertTrue(result['notices'])
@@ -122,6 +124,24 @@ class LocalServicesTest(unittest.TestCase):
                 self.assertEqual((len(broken['items']), broken['notices']), (4, [service_descriptions.UNREADABLE]), content)
             self.assertEqual(collect(home / 'missing.json')['notices'], [service_descriptions.UNREADABLE])
             self.assertEqual(collect('')['notices'], [])
+
+    def test_missing_script_is_named_and_names_come_from_the_descriptions(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            agents = home / 'Library/LaunchAgents'
+            agents.mkdir(parents=True)
+            present = home / 'present.sh'
+            present.touch()
+            for label, script in (('present', present), ('gone', home / 'gone.sh')):
+                (agents / (label + '.plist')).write_bytes(plistlib.dumps({'Label': label, 'ProgramArguments': ['/bin/sh', str(script)]}))
+            file = home / 'descriptions.json'
+            file.write_text(json.dumps({'mac': {'launchd:gone': {'name': 'Old worker', 'project': 'gallery'}}}))
+            command = lambda args, timeout=8: ('' if args[1] == '-l' else 'services = {\n}\n', 0)
+            result = local_services.collect(command, home, [(agents, 'user', 'third_party', 'gui/123')], 'darwin', str(file))
+            rows = {row['name']: row for row in result['items']}
+            self.assertEqual((rows['present']['missing'], rows['present']['actions']), ('', ['start']))
+            self.assertEqual((rows['gone']['missing'], rows['gone']['actions']), (str(home / 'gone.sh'), []))
+            self.assertEqual(rows['gone']['about'], {'name': 'Old worker', 'project': 'gallery'})
 
     def test_zero_runtime_pid_means_no_process(self):
         self.assertIsNone(local_services.launch_state('services = {\n 0 0 backup\n}\n')['backup']['pid'])

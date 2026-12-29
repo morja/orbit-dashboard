@@ -146,6 +146,12 @@ Local Services keeps filters in `store.servicesSelection` and remembers them thr
 and favorites live in validated `service_preferences` settings. The service dialog
 saves through the authenticated `/api/services/<id>` endpoint.
 
+`POST /api/services/<id>/start|stop|run` switches a launchd agent (`service_control.py`)
+and answers with the refreshed services. The collector lists the possible `actions` per
+row; the backend checks them, the ownership and the definition again before it calls
+launchctl. `updateServiceDialog()` runs with every render and redraws status, buttons
+and facts of the open dialog, never its form fields.
+
 `defaultServicesSelection()` in `store.js` holds the default (My services) for the
 first visit and Reset filters, which keeps the chosen sort order. Rows sort by first
 tag, name or status; favorites always lead. Runs as appears, and applies, only

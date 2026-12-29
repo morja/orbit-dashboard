@@ -113,7 +113,9 @@ def main():
              'is_own': name == 'custom-backup',
              'display_name': 'backup.sh' if name == 'custom-backup' else name,
              'script': '/Users/example/Work/scripts/backup.sh' if name == 'custom-backup' else '',
-             'about': {'short': 'Copies the example project to a second disk', 'what': 'Long explanation with `bin/backup`', 'off': '`launchctl bootout`', 'tags': ['Backup', 'Archive <b>']} if name == 'custom-backup' else {},
+             'actions': ['stop', 'run'] if name == 'custom-backup' else [],
+             'missing': '/opt/example/' + name if name == 'broken-worker' else '',
+             'about': {'project': 'alpha-app', 'short': 'Copies the example project to a second disk', 'what': 'Long explanation with `bin/backup`', 'off': '`launchctl bootout`', 'tags': ['Backup', 'Archive <b>']} if name == 'custom-backup' else {},
              'schedule': [{'type': 'interval', 'seconds': 3600}] if kind == 'launchd' else [{'type': 'calendar', 'hour': 3, 'minute': 0}], 'status': status,
              'exit_code': 7 if status == 'failed' else 0, 'pid': 123 if status == 'running' else 0}
             for index, (name, kind, scope, origin, status) in enumerate([
@@ -136,6 +138,17 @@ def main():
                  None, '2026-12-21T06:05:00.000Z', 'failed'),
             ], 10)
         ]}
+
+        def control_service(service_id, action):
+            # Stands in for launchctl; no real service is ever touched.
+            row = next(item for item in dashboard.services['items'] if item['id'] == service_id)
+            if action not in row['actions']:
+                raise server.service_control.ControlError('This action is not available for the service right now. Refresh and try again.')
+            if action != 'run':
+                row.update({'start': {'status': 'waiting', 'actions': ['stop', 'run']}, 'stop': {'status': 'disabled', 'actions': ['start']}}[action])
+            return dashboard.services
+
+        dashboard.control_service = control_service
         # Values stay fixed during the browser run.
         dashboard.refresh = lambda force=False: None
 

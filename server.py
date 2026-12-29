@@ -10,6 +10,7 @@ from socketserver import TCPServer
 from urllib.parse import urlparse, parse_qs
 import custom_pages
 import local_services
+import service_control
 from goaccess_integration import GoAccessCache, readable_report
 import argparse
 import copy
@@ -496,6 +497,8 @@ class Dashboard:
         self.docker_storage = None
         self.docker_storage_at = 0
         self.services = {"items": [], "notices": [], "checked_at": None}
+        # A check that began before a service was switched must not report its old state.
+        self.services_lock = threading.Lock()
         self.sizes = {}
         with store.connect() as db:
             self.sizes = {r[0]: {"bytes": r[1], "checked_at": datetime.fromtimestamp(r[2], timezone.utc).isoformat()} for r in db.execute("SELECT * FROM sizes")}
@@ -635,10 +638,28 @@ class Dashboard:
         def read(args, timeout=8):
             return command(args, timeout=timeout, error_output=True)
 
-        value = {**local_services.collect(read, descriptions_file=config['service_descriptions_file']), 'checked_at': stamp()}
+        with self.services_lock:
+            value = {**local_services.collect(read, descriptions_file=config['service_descriptions_file']), 'checked_at': stamp()}
+            with self.lock:
+                if self.config is config:
+                    self.services = value
+
+    def control_service(self, service_id, action):
+        """Switch one personal launchd agent and return the services as they are afterwards."""
+        with self.services_lock:
+            with self.lock:
+                row = next((dict(item) for item in self.services['items'] if item['id'] == service_id), None)
+                preference = self.config['service_preferences'].get(service_id, {})
+            if row is None:
+                return None
+            try:
+                service_control.perform(command, row, action, preference.get('own', row.get('is_own', False)))
+            finally:
+                # A short run may end right after this answer, so the next loop checks again.
+                self.last['services'] = 0
+        self.collect_services()
         with self.lock:
-            if self.config is config:
-                self.services = value
+            return copy.deepcopy(self.services)
 
     def collect_mac(self):
         disk = shutil.disk_usage(str(Path.home()))
@@ -1108,6 +1129,17 @@ class Handler(BaseHTTPRequestHandler):
                     # Saving a description changes no service or collection schedule.
                     dashboard.config = dashboard.settings.save(config)
                     return self.send(copy.deepcopy(dashboard.config))
+            service_action = re.fullmatch(r"/api/services/([a-f0-9]{20})/(start|stop|run)", path)
+            if service_action:
+                if data != {}:
+                    raise ValueError('Invalid service action')
+                try:
+                    services = dashboard.control_service(service_action[1], service_action[2])
+                except service_control.ControlError as error:
+                    return self.send({'error': str(error)}, 409)
+                if services is None:
+                    return self.send({'error': 'Service not found'}, 404)
+                return self.send({'services': services})
             if path == "/api/refresh":
                 with dashboard.lock:
                     if time.time() - getattr(dashboard, "manual_refresh", 0) < 5:

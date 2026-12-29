@@ -268,14 +268,22 @@
   <div id="toast" role="status" hidden></div>
   <dialog id="service-dialog" aria-labelledby="service-dialog-title">
     <form id="service-form">
-      <h2 id="service-dialog-title">Service details</h2><p id="service-label"></p>
+      <div class="dialog-heading">
+        <h2 id="service-dialog-title"></h2>
+        <button type="button" class="icon-button" id="service-close" aria-label="Close"><span data-icon="close"></span></button>
+      </div>
+      <div id="service-summary"></div>
+      <div id="service-control"></div>
       <div id="service-facts"></div>
-      <label>Your description<input id="service-description" maxlength="500"></label>
-      <label><input type="checkbox" id="service-own">Mark as my service</label>
+      <h3>In Orbit</h3>
+      <label for="service-description">Your description</label>
+      <input id="service-description" maxlength="500">
+      <div class="service-checks">
+        <label><input type="checkbox" id="service-favorite">Favorite</label>
+        <label><input type="checkbox" id="service-own" aria-describedby="service-ownership-hint">Mark as my service</label>
+      </div>
       <p class="muted" id="service-ownership-hint"></p>
-      <label><input type="checkbox" id="service-favorite">Favorite</label>
-      <p class="muted">These labels are stored in Orbit. The service configuration stays unchanged.</p>
-      <div class="dialog-actions"><button type="button" class="button secondary" id="service-cancel">Cancel</button><button class="button" id="service-save">Save</button></div>
+      <div class="dialog-actions"><button type="button" class="button secondary" id="service-cancel">Cancel</button><button class="button primary" id="service-save">Save</button></div>
     </form>
   </dialog>
 </body>

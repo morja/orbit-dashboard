@@ -9,6 +9,7 @@ import shlex
 import sys
 from xml.parsers.expat import ExpatError
 
+import service_control
 import service_descriptions
 import t3_tasks
 from service_schedules import cron_schedule, launchd_schedule
@@ -94,6 +95,20 @@ def program_info(data, home, origin):
             'is_own': bool(personal) and origin != 'apple'}
 
 
+def missing_file(info):
+    """Name the script or program that a definition points to but that no longer exists."""
+    for path in (info['script'], info['program']):
+        if not path.startswith('/'):
+            continue
+        try:
+            os.stat(path)
+        except (FileNotFoundError, NotADirectoryError):
+            return path
+        except (OSError, ValueError):
+            pass  # Not readable is not the same as gone.
+    return ''
+
+
 def collect(command, home=None, directories=None, platform=None, descriptions_file=''):
     home = Path(home or Path.home())
     if (platform or sys.platform) != 'darwin':
@@ -114,7 +129,7 @@ def collect(command, home=None, directories=None, platform=None, descriptions_fi
         if runtime[domain] is None:
             notices.append('Some launchd runtime states could not be read.')
         output, code = command(['/bin/launchctl', 'print-disabled', domain], timeout=8)
-        disabled[domain] = set(re.findall(r'"([^"\n]+)"\s*=>\s*true', output)) if code == 0 else set()
+        disabled[domain] = set(re.findall(r'"([^"\n]+)"\s*=>\s*(?:true|disabled)\b', output)) if code == 0 else set()
 
     seen = set()
     unreadable = []
@@ -146,14 +161,17 @@ def collect(command, home=None, directories=None, platform=None, descriptions_fi
                 seen.add((domain, label))
                 state = (runtime[domain] or {}).get(label)
                 status = 'unknown' if runtime[domain] is None else 'not_loaded'
-                if label in disabled[domain]:
-                    status = 'disabled'
-                elif state:
+                if state:
                     status = 'running' if state['pid'] else 'failed' if state['exit_code'] not in (None, 0) else 'waiting'
+                elif label in disabled[domain]:
+                    status = 'disabled'
                 info = program_info(data, home, origin)
                 row = {'id': identity('launchd', scope, path, label), 'name': label, 'kind': 'launchd',
                        'scope': scope, 'origin': origin, 'path': str(path), **info,
-                       'schedule': launchd_schedule(data, scope), 'status': status, **(state or {})}
+                       'schedule': launchd_schedule(data, scope), 'status': status, **(state or {}),
+                       'missing': '' if origin == 'apple' else missing_file(info)}
+                # Definitions outside the user's own folder belong to macOS or an app, or need sudo.
+                row['actions'] = service_control.available(row, bool(state)) if directory == agents else []
                 # Shared folders can hold a label that a personal agent uses too.
                 keys = ['launchd:' + label] if directory == agents else ['launchd-system:' + label, 'launchd:' + label]
                 service_descriptions.describe(row, keys, own, system)

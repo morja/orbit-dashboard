@@ -23,7 +23,8 @@ Python's standard library powers the backend; a small Swift app provides the nat
 - **Local background services.** Opt in under Tools to see your own launchd jobs, cron
   jobs and scheduled T3 Code tasks: what each one does, when it runs and whether it
   failed. System services stay one filter away. Descriptions come from you or an optional
-  file; favorites appear on Overview. Service checks change no jobs.
+  file; favorites appear on Overview. Checks change nothing; under Details you can turn
+  your own launchd jobs on or off, or run one now.
 - **Storage.** Mac disk space, local project sizes and storage history. Colima figures
   distinguish VM capacity from space occupied on your Mac. When the Mac runs low on
   space, the attention notice offers a read-only disk report (see the reference).

@@ -367,6 +367,36 @@ class SettingsAPITest(unittest.TestCase):
         command.assert_not_called()
         self.assertEqual(Settings(self.settings.path).value['service_preferences'][key], annotation)
 
+    def test_service_actions_require_auth_and_a_known_switchable_service(self):
+        key, foreign = 'a' * 20, 'c' * 20
+        self.dashboard.services['items'] = [
+            {'id': key, 'is_own': True, 'actions': ['stop']}, {'id': foreign, 'is_own': False, 'actions': ['stop']}]
+
+        def act(path, action_key=self.dashboard.action_key, origin=None, data=b'{}'):
+            headers = {'Content-Type': 'application/json', 'X-Orbit-Key': action_key, **({'Origin': origin} if origin else {})}
+            return urllib.request.urlopen(urllib.request.Request(self.url + '/api/services/' + path, data=data, headers=headers))
+
+        with patch('server.command') as command:
+            for path, options, code in [
+                (key + '/stop', {'action_key': ''}, 403),
+                (key + '/stop', {'origin': 'https://foreign.example'}, 403),
+                (key + '/stop', {'data': b'{"label": "other"}'}, 400),
+                (key + '/run', {}, 409),
+                (foreign + '/stop', {}, 409),
+                ('b' * 20 + '/stop', {}, 404),
+                (key + '/remove', {}, 404),
+            ]:
+                with self.assertRaises(urllib.error.HTTPError) as raised:
+                    act(path, **options)
+                self.assertEqual(raised.exception.code, code, path)
+                raised.exception.close()
+        command.assert_not_called()
+        with patch('server.service_control.perform') as perform, patch.object(self.dashboard, 'collect_services') as collect:
+            with act(key + '/stop') as response:
+                self.assertEqual([item['id'] for item in json.load(response)['services']['items']], [key, foreign])
+        self.assertEqual(perform.call_args.args[1:], ({'id': key, 'is_own': True, 'actions': ['stop']}, 'stop', True))
+        collect.assert_called_once()
+
     def test_disabled_collectors_do_not_run_or_show_cached_values(self):
         self.dashboard.moon = {'checked_at': 'old', 'warnings': ['old server']}
         with patch.object(self.dashboard, 'schedule') as schedule:

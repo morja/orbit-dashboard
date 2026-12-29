@@ -8,7 +8,7 @@ import { applyAppearance } from './settings.js';
 import { fitProjectPaths } from './paths.js';
 import { store } from './store.js';
 import { syncListPreferences } from './list-preferences.js';
-import { servicesView } from './views/services.js';
+import { servicesView, updateServiceDialog } from './views/services.js';
 import { dockerView } from './views/docker.js';
 import { overviewView } from './views/overview.js';
 import { projectSection } from './views/projects.js';
@@ -58,6 +58,7 @@ export function render({ force = false } = {}) {
   const tablePositions = [...document.querySelectorAll('#content .table-wrap')].map(node => ({left: node.scrollLeft, top: node.scrollTop}));
   if (data.config) applyAppearance(data.config);
   renderNotices();
+  updateServiceDialog();
   syncPageNav();
   syncPageTopbar();
   // Preserve the interactive report and its scroll position during polling.

@@ -1,6 +1,6 @@
 /* Shared dashboard state. Modules read and change it through this object. */
 
-function projectList() {
+export function projectList() {
   return {
     filters: {status: 'all', query: '', category: 'all', group: 'all', showArchived: false},
     sort: {key: 'activity', direction: 'desc'},
