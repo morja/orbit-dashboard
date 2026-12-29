@@ -7,11 +7,14 @@ function projectList() {
   };
 }
 
+// Open with the services that concern the user; every other service stays one filter away.
+export const defaultServicesSelection = () => ({query: '', origin: 'own', scope: 'all', status: 'all', kind: 'all', favorites: false});
+
 export const store = {
   // Last snapshot from /api/state, or null before the first answer.
   data: null,
   view: 'overview',
-  servicesSelection: {query: '', origin: 'all', scope: 'all', status: 'all', kind: 'all', favorites: false},
+  servicesSelection: defaultServicesSelection(),
   expandedServices: new Set(),
   selectedServer: null,
   // ID of the custom page shown by the #page route.

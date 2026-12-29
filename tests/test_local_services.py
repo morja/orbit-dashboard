@@ -1,11 +1,13 @@
 """Synthetic service definitions and runtime tables; no real Mac services are read."""
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import json
 import plistlib
 import unittest
 from unittest.mock import patch
 
 import local_services
+import service_descriptions
 from orbit_config import defaults, validate
 
 
@@ -34,7 +36,7 @@ class LocalServicesTest(unittest.TestCase):
             states = {row['name']: row['status'] for row in result['items']}
             self.assertEqual(states, {'backup': 'waiting', 'failed': 'failed', 'disabled': 'disabled', 'unloaded': 'not_loaded', 'running': 'running', 'cleanup': 'scheduled', 'start': 'scheduled'})
             self.assertNotIn('secret', str(result))
-            self.assertEqual(result['items'][0]['schedule'], 'Every 300 seconds')
+            self.assertEqual(result['items'][0]['schedule'], [{'type': 'interval', 'seconds': 300}])
             self.assertTrue(result['notices'])
             self.assertTrue(next(row for row in result['items'] if row['name'] == 'cleanup')['is_own'])
             self.assertTrue(all(args[1] in ('print', 'print-disabled', '-l') for args in calls))
@@ -61,6 +63,50 @@ class LocalServicesTest(unittest.TestCase):
             self.assertEqual(backup['script'], str(home / 'Work/scripts/backup.sh'))
             self.assertFalse(local_services.program_info(definitions['backup'], home, 'apple')['is_own'])
 
+    def test_interpreter_scripts_without_suffix_are_recognized_and_named_by_label(self):
+        home = Path('/Users/example')
+        info = local_services.program_info({'Label': 'com.example.nightly-import', 'ProgramArguments': [
+            '/usr/bin/python3', '-u', '/Users/example/Work/tool/bin/process', '/Users/example/Work/data']}, home, 'third_party')
+        self.assertEqual((info['display_name'], info['script'], info['is_own']),
+                         ('nightly-import', '/Users/example/Work/tool/bin/process', True))
+
+    def test_descriptions_file_explains_services_and_marks_own_ones(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            agents = home / 'Library/LaunchAgents'
+            agents.mkdir(parents=True)
+            for label in ('com.example.packaged', 'com.vendor.updater', 'com.other.tool'):
+                (agents / (label + '.plist')).write_bytes(plistlib.dumps({'Label': label, 'Program': '/opt/bin/tool'}))
+            file = home / 'descriptions.json'
+            file.write_text(json.dumps({
+                'mac': {'launchd:com.example.packaged': {'short': 'Short\ntext', 'what': 'Long text', 'off': 'Remove it', 'extra': 1},
+                        'crontab:/bin/cleanup --token secret': {'short': 'Cleans up'}, 'launchd:com.other.tool': {'what': 5}},
+                'system': {'mac': {'launchd:com.vendor.*': 'Vendor updater'}}}))
+
+            def command(args, timeout=8):
+                return ('0 3 * * * /bin/cleanup --token secret > /dev/null 2>&1\n', 0) if args[1] == '-l' else ('services = {\n}\n', 0)
+
+            def collect(path):
+                return local_services.collect(command, home, [(agents, 'user', 'third_party', 'gui/123')], 'darwin', str(path))
+
+            result = collect(file)
+            rows = {row['name']: row for row in result['items']}
+            self.assertEqual(rows['com.example.packaged']['about'], {'short': 'Short text', 'what': 'Long text', 'off': 'Remove it'})
+            self.assertTrue(rows['com.example.packaged']['is_own'])
+            self.assertEqual(rows['com.vendor.updater']['about'], {'what': 'Vendor updater'})
+            self.assertFalse(rows['com.vendor.updater']['is_own'])
+            self.assertEqual(rows['com.other.tool']['about'], {})
+            self.assertEqual(rows['cleanup']['about'], {'short': 'Cleans up'})
+            self.assertNotIn('secret', str(result))
+            self.assertEqual(result['notices'], [])
+
+            for content in ('{', '[]', '{}', '{"mac": []}', '{"mac": {}, "system": 3}'):
+                file.write_text(content)
+                broken = collect(file)
+                self.assertEqual((len(broken['items']), broken['notices']), (4, [service_descriptions.UNREADABLE]), content)
+            self.assertEqual(collect(home / 'missing.json')['notices'], [service_descriptions.UNREADABLE])
+            self.assertEqual(collect('')['notices'], [])
+
     def test_zero_runtime_pid_means_no_process(self):
         self.assertIsNone(local_services.launch_state('services = {\n 0 0 backup\n}\n')['backup']['pid'])
 
@@ -76,6 +122,14 @@ class LocalServicesTest(unittest.TestCase):
         def command(*args, **kwargs):
             self.fail('Must not execute on other platforms')
         self.assertFalse(local_services.collect(command, platform='linux')['items'])
+
+    def test_descriptions_path_is_validated(self):
+        self.assertEqual(validate(defaults())['service_descriptions_file'], '')
+        path = validate({**defaults(), 'service_descriptions_file': ' ~/jobs.json '})['service_descriptions_file']
+        self.assertEqual(path, str(Path.home() / 'jobs.json'))
+        for value in ('jobs.json', '/tmp/jobs.txt', 5, '/tmp/a\nb.json'):
+            with self.assertRaises(ValueError):
+                validate({**defaults(), 'service_descriptions_file': value})
 
     def test_settings_upgrade_and_annotation_validation(self):
         old = defaults()

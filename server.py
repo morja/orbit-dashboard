@@ -635,7 +635,7 @@ class Dashboard:
         def read(args, timeout=8):
             return command(args, timeout=timeout, error_output=True)
 
-        value = {**local_services.collect(read), 'checked_at': stamp()}
+        value = {**local_services.collect(read, descriptions_file=config['service_descriptions_file']), 'checked_at': stamp()}
         with self.lock:
             if self.config is config:
                 self.services = value

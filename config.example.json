@@ -50,5 +50,6 @@
   "show_next_step": true,
   "category_order": [],
   "services_enabled": false,
-  "service_preferences": {}
+  "service_preferences": {},
+  "service_descriptions_file": ""
 }

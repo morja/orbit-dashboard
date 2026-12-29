@@ -20,9 +20,10 @@ Python's standard library powers the backend; a small Swift app provides the nat
 - **Docker and DDEV, when you use them.** Filter and sort registered DDEV projects.
   List Docker containers independently, including databases outside DDEV. Keep the
   storage breakdown beside them.
-- **Local background services.** Opt in under Tools to list launchd definitions and
-  accessible cron jobs. Filter by origin, user/system scope and status; mark your own
-  services, add descriptions and pin favorites to Overview. Service checks change no jobs.
+- **Local background services.** Opt in under Tools to see your own launchd jobs, cron
+  jobs and scheduled T3 Code tasks: what each one does, when it runs and whether it
+  failed. System services stay one filter away. Descriptions come from you or an optional
+  file; favorites appear on Overview. Service checks change no jobs.
 - **Storage.** Mac disk space, local project sizes and storage history. Colima figures
   distinguish VM capacity from space occupied on your Mac. When the Mac runs low on
   space, the attention notice offers a read-only disk report (see the reference).

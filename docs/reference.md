@@ -530,14 +530,58 @@ Other users' and root crontabs are not queried. Scheduled means a definition exi
 execution results, daemon health and run times are unknown. Only the first command
 token is displayed. Launchd arguments and environment values are omitted.
 
-Origin and execution scope are separate filters. Apple origin follows the system
-definition directory. My services includes the current user's cron entries and
+Scheduled tasks of T3 Code appear as a third type when its local database
+(`~/.t3/userdata/statev2.sqlite`) exists. Orbit opens it read-only and takes the
+title, schedule, next and last run, result and run count; prompts and webhook
+credentials are never read. Tasks count as My services and are active, running,
+paused, completed or marked as a failed last run. The database belongs to T3 Code:
+if its format changes, the view shows a notice and the other services stay visible.
+
+Schedules are shown in words, such as Every hour, Daily 07:05 or Sunday 18:00.
+Rules without a safe plain reading, such as `0 9-17 * * 1-5` or a launchd hour
+without a minute, stay visible as written.
+
+### Service descriptions
+
+Each row says what the service does. The text comes from, in this order: your own
+description under Details, then the optional **Service descriptions file** in
+Settings → Tools (`service_descriptions_file`, an absolute path to a `.json` file):
+
+```json
+{
+  "mac": {
+    "launchd:com.example.backup": {
+      "short": "Backs up the example project every night",
+      "what": "Longer explanation, shown under Details",
+      "source": "`~/scripts/backup.sh`",
+      "off": "`launchctl bootout gui/$(id -u)/com.example.backup`"
+    },
+    "t3-task:Weekly report": { "short": "Writes the weekly report" }
+  },
+  "system": { "mac": { "launchd:com.vendor.*": "Vendor updater" } }
+}
+```
+
+Keys under `mac` are `launchd:<label>`, `launchd-system:<label>` for definitions
+outside your home folder, `crontab:<command without redirections>` and
+`t3-task:<title>`. The row shows `short`, or up to two lines of `what`; the other
+fields appear under Details. Services listed under `mac` count as My services.
+`system` holds label patterns for software you did not set up; those texts do not
+change the origin. Other keys are ignored. A missing or invalid file gives a notice.
+The file is read with each service check and never changed.
+
+### Origin and filters
+
+The view opens with My services, and Reset filters returns to them; choose
+Origin → All for the complete list. Origin and execution scope are separate filters. Apple origin follows the system
+definition directory. My services includes everything listed in the descriptions
+file, T3 Code tasks, the current user's cron entries and
 launchd programs or scripts located in the user's home folder outside application
 bundles and managed directories such as Library, Applications and package data.
 This is a path-based inference, not proof of authorship. Merely running as the user
 does not qualify a service. Manual own-service choices override detection in either
 direction. Under Details, change that classification, add a description and select Favorite. Favorites
-appear on Overview. The table shows readable application/script/executable names and
-short program names; full program, script and configuration paths stay in Details
-and remain searchable. These annotations stay in local settings and never alter job
+appear on Overview. The table shows readable application, script or service names;
+label, scope, process ID, last exit code and full program, script and configuration
+paths stay in Details. Names and paths remain searchable. A failed run shows its exit code in the table. These annotations stay in local settings and never alter job
 definitions. Checks use no sudo and never load, unload, start or stop services.

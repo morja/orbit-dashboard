@@ -187,6 +187,7 @@
           <section class="settings-section">
             <h3>Tools</h3>
             <label class="settings-toggle"><input type="checkbox" id="setting-services_enabled">Check local background services</label>
+            <label for="setting-service_descriptions_file">Service descriptions file<input id="setting-service_descriptions_file" maxlength="4096" placeholder="/path/to/descriptions.json"><span class="muted">Optional JSON file that says what each service does. Services listed there count as yours.</span></label>
             <label class="settings-toggle"><input type="checkbox" id="setting-ddev_enabled">Check DDEV projects</label>
             <label class="settings-toggle"><input type="checkbox" id="setting-docker_enabled">Check Docker and Colima</label>
             <div class="form-row">
@@ -269,7 +270,7 @@
     <form id="service-form">
       <h2 id="service-dialog-title">Service details</h2><p id="service-label"></p>
       <div id="service-facts"></div>
-      <label>Description<input id="service-description" maxlength="500"></label>
+      <label>Your description<input id="service-description" maxlength="500"></label>
       <label><input type="checkbox" id="service-own">Mark as my service</label>
       <p class="muted" id="service-ownership-hint"></p>
       <label><input type="checkbox" id="service-favorite">Favorite</label>

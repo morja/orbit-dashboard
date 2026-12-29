@@ -22,7 +22,7 @@ MAX_CUSTOM_PAGES = 30  # Keep the validation message in step.
 def defaults():
     return {'version': 1, 'goaccess': {'enabled': False, 'host': '', 'command': ''}, 'sources': [], 'servers': [], 'custom_pages': [], 'category_order': [], 'scan_depth': 6, 'excluded_dirs': EXCLUDED.copy(),
             'moon_enabled': False, 'moon_host': '', 'moon_command': 'moon-status', 'moon_label': 'Server',
-            'services_enabled': False, 'service_preferences': {}, 'ddev_enabled': False, 'docker_enabled': False, 'terminal': 'auto', 'editor': 'none',
+            'services_enabled': False, 'service_preferences': {}, 'service_descriptions_file': '', 'ddev_enabled': False, 'docker_enabled': False, 'terminal': 'auto', 'editor': 'none',
             'intervals': INTERVALS.copy(), 'projects_foreground_interval': 60, 'projects_background_enabled': True,
             'project_full_check_interval': 1800, 'tools_background_interval': 300,
             'ui_refresh': 10, 'theme': 'system', 'palette': 'orbit', 'language': 'en',
@@ -109,6 +109,11 @@ def validate(data):
             if type(item.get(flag, False)) is not bool:
                 raise ValueError('Invalid service preferences')
         item['description'] = text(item.get('description', ''), 'Service description', 500)
+    descriptions = text(result['service_descriptions_file'], 'Service descriptions file', 4096)
+    descriptions = str(Path(descriptions).expanduser()) if descriptions else ''
+    if descriptions and (not descriptions.startswith('/') or not descriptions.lower().endswith('.json')):
+        raise ValueError('The service descriptions file must be an absolute path to a .json file')
+    result['service_descriptions_file'] = descriptions
     host = text(result['moon_host'], 'SSH alias')
     if host and (not re.fullmatch(r'[a-zA-Z0-9_.-]+', host) or host.startswith('-')):
         raise ValueError('Invalid SSH alias')

@@ -336,6 +336,7 @@ export async function openSettings(section = 'appearance') {
       select.value = value;
     }
     for (const key of ['services_enabled', 'ddev_enabled', 'docker_enabled', 'remember_list_preferences', 'show_next_step', 'show_storage', 'show_last_changed', 'show_ddev']) field(key).checked = draft[key];
+    field('service_descriptions_file').value = draft.service_descriptions_file || '';
     field('goaccess_enabled').checked = Boolean(draft.goaccess?.enabled);
     field('goaccess_host').value = draft.goaccess?.host || '';
     field('goaccess_command').value = draft.goaccess?.command || '';
@@ -370,6 +371,7 @@ function collectSettings() {
   config.custom_pages = [...document.querySelectorAll('.settings-custom-page')].map((row) => ({ id: row.dataset.pageId, ...rowValues(row, 'page') }));
   for (const key of ['terminal', 'editor', 'theme', 'palette', 'language', 'density']) config[key] = field(key).value;
   for (const key of ['services_enabled', 'ddev_enabled', 'docker_enabled', 'remember_list_preferences', 'show_next_step', 'show_storage', 'show_last_changed', 'show_ddev']) config[key] = field(key).checked;
+  config.service_descriptions_file = field('service_descriptions_file').value;
   config.goaccess = { enabled: field('goaccess_enabled').checked, host: field('goaccess_host').value, command: field('goaccess_command').value };
   // The single legacy server fields are replaced by the server list.
   Object.assign(config, { moon_enabled: false, moon_host: '', moon_command: 'moon-status', moon_label: 'Server' });

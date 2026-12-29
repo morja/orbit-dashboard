@@ -146,9 +146,16 @@ Local Services keeps filters in `store.servicesSelection` and remembers them thr
 and favorites live in validated `service_preferences` settings. The service dialog
 saves through the authenticated `/api/services/<id>` endpoint.
 
-Service tables override the shared nowrap rule and use fixed column layout so
-identifiers and program names cannot overlap actions. Full paths appear only in
-the wrapping Details facts. My services uses collector ownership hints unless a
+`defaultServicesSelection()` in `store.js` holds the default (My services) for the
+first visit and Reset filters. Stored preferences without the `servicesDefault`
+marker come from versions whose default was All; that value is not restored.
+
+Service tables override the shared nowrap rule and use fixed column layout so names
+and descriptions cannot overlap actions; below 650 px each row stacks. A row shows
+name, description (two lines at most), status and schedule; everything technical
+belongs in the wrapping Details facts. The backend sends schedules as structured
+entries (`service_schedules.py`), and `schedule.js` turns them into words in the
+current language. Descriptions from the user's file are never translated. My services uses collector ownership hints unless a
 persisted own-service boolean overrides them; scope remains a separate filter.
 
 Git badges and branch buttons share the Git status dialog, opening Changed files

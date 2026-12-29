@@ -1,4 +1,4 @@
-"""Read local launchd definitions and cron schedules without running their commands."""
+"""Read local launchd definitions, cron schedules and T3 Code tasks without running anything."""
 from pathlib import Path
 import hashlib
 import json
@@ -9,8 +9,13 @@ import shlex
 import sys
 from xml.parsers.expat import ExpatError
 
+import service_descriptions
+import t3_tasks
+from service_schedules import cron_schedule, launchd_schedule
+
 
 LIMIT = 1500
+INTERPRETERS = re.compile(r'(python|ruby|perl|node|bash|zsh|sh|osascript)[\d.]*')
 
 
 def identity(kind, scope, path, label):
@@ -32,21 +37,6 @@ def launch_state(output):
     return result
 
 
-def schedule(data):
-    if 'StartCalendarInterval' in data:
-        entries = data['StartCalendarInterval']
-        entries = entries if isinstance(entries, list) else [entries]
-        return '; '.join(' '.join(f'{key}={value}' for key, value in entry.items()) for entry in entries if isinstance(entry, dict))[:1000]
-    if 'StartInterval' in data:
-        return f"Every {data['StartInterval']} seconds"
-    if data.get('KeepAlive'):
-        return 'Keep alive'
-    if data.get('RunAtLoad'):
-        return 'At load'
-    return 'On demand'
-
-
-
 def program_info(data, home, origin):
     """Infer personal scripts from local paths, never from the launchd user alone."""
     arguments = data.get('ProgramArguments', [])
@@ -65,6 +55,7 @@ def program_info(data, home, origin):
                 candidates.extend(shlex.split(argument))
             except ValueError:
                 pass
+    interpreted = bool(INTERPRETERS.fullmatch(Path(program).name.lower()))
     personal = None
     script = None
     script_suffixes = ('.sh', '.bash', '.zsh', '.py', '.js', '.mjs', '.cjs', '.rb', '.pl')
@@ -78,7 +69,8 @@ def program_info(data, home, origin):
         if not candidate.startswith('/'):
             continue
         path = Path(candidate)
-        is_script = path.suffix.lower() in script_suffixes
+        # The first path after an interpreter is its script, also without a suffix.
+        is_script = path.suffix.lower() in script_suffixes or (interpreted and script is None and candidate != program)
         if is_script:
             script = script or path
         if candidate != program and not is_script:
@@ -92,11 +84,17 @@ def program_info(data, home, origin):
         if not managed and not bundled:
             personal = personal or path
     app = next((part[:-4] for part in Path(program).parts if part.endswith('.app')), '')
+    name = app or (script.name if script else Path(program).name)
+    label = data.get('Label')
+    if interpreted and not app and isinstance(label, str) and (script is None or script.suffix.lower() not in script_suffixes):
+        # "python3" or a bare script called "process" says less than the service label.
+        name = label.split('.')[-1] or name
     return {'program': program[:4096], 'script': str(script)[:4096] if script else '',
-            'display_name': (app or (script.name if script else Path(program).name))[:500],
+            'display_name': name[:500],
             'is_own': bool(personal) and origin != 'apple'}
 
-def collect(command, home=None, directories=None, platform=None):
+
+def collect(command, home=None, directories=None, platform=None, descriptions_file=''):
     home = Path(home or Path.home())
     if (platform or sys.platform) != 'darwin':
         return {'items': [], 'notices': ['Local services are available on macOS.']}
@@ -107,7 +105,9 @@ def collect(command, home=None, directories=None, platform=None):
         (Path('/System/Library/LaunchAgents'), 'user', 'apple', f'gui/{os.getuid()}'),
         (Path('/System/Library/LaunchDaemons'), 'system', 'apple', 'system'),
     ]
-    items, notices, runtime, disabled = [], [], {}, {}
+    items, runtime, disabled = [], {}, {}
+    own, system, notices = service_descriptions.load(descriptions_file)
+    agents = home / 'Library/LaunchAgents'
     for domain in dict.fromkeys(entry[3] for entry in directories):
         output, code = command(['/bin/launchctl', 'print', domain], timeout=8)
         runtime[domain] = launch_state(output) if code == 0 else None
@@ -148,10 +148,13 @@ def collect(command, home=None, directories=None, platform=None):
                 elif state:
                     status = 'running' if state['pid'] else 'failed' if state['exit_code'] not in (None, 0) else 'waiting'
                 info = program_info(data, home, origin)
-                items.append({'id': identity('launchd', scope, path, label), 'name': label, 'kind': 'launchd',
-                              'scope': scope, 'origin': origin, 'path': str(path),
-                              **info,
-                              'schedule': schedule(data), 'status': status, **(state or {})})
+                row = {'id': identity('launchd', scope, path, label), 'name': label, 'kind': 'launchd',
+                       'scope': scope, 'origin': origin, 'path': str(path), **info,
+                       'schedule': launchd_schedule(data, scope), 'status': status, **(state or {})}
+                # Shared folders can hold a label that a personal agent uses too.
+                keys = ['launchd:' + label] if directory == agents else ['launchd-system:' + label, 'launchd:' + label]
+                service_descriptions.describe(row, keys, own, system)
+                items.append(row)
             except (OSError, ValueError, TypeError, plistlib.InvalidFileException, ExpatError, OverflowError):
                 notices.append('Some service definitions could not be read.')
 
@@ -183,8 +186,22 @@ def collect(command, home=None, directories=None, platform=None):
             program = fields[-1].split()[0][:4096]
             signature = hashlib.sha256(line.encode()).hexdigest()
             occurrences[signature] = occurrences.get(signature, 0) + 1
-            items.append({'id': identity('cron', scope, path, signature + str(occurrences[signature])),
-                          'name': Path(program).name, 'kind': 'cron', 'scope': scope, 'origin': 'third_party',
-                          'path': path, 'program': program, 'script': '', 'display_name': Path(program).name,
-                          'is_own': scope == 'user', 'schedule': timing, 'status': 'scheduled'})
+            row = {'id': identity('cron', scope, path, signature + str(occurrences[signature])),
+                   'name': Path(program).name, 'kind': 'cron', 'scope': scope, 'origin': 'third_party',
+                   'path': path, 'program': program, 'script': '', 'display_name': Path(program).name,
+                   'is_own': scope == 'user', 'schedule': cron_schedule(timing), 'status': 'scheduled'}
+            # The command without its redirections is only compared, never returned.
+            service_descriptions.describe(row, ['crontab:' + re.split(r'\s+\d?>', fields[-1])[0].strip()], own, system)
+            items.append(row)
+
+    tasks, task_notices = t3_tasks.collect(home)
+    notices += task_notices
+    for task in tasks:
+        if len(items) >= LIMIT:
+            notices.append('Service list limited to 1500 entries.')
+            break
+        row = {'id': identity('t3', 'user', '', task.pop('task_id')), 'kind': 't3', 'scope': 'user', 'origin': 'third_party',
+               'path': '', 'program': '', 'script': '', 'display_name': task['name'], 'is_own': True, **task}
+        service_descriptions.describe(row, ['t3-task:' + task['name']], own, system)
+        items.append(row)
     return {'items': items, 'notices': list(dict.fromkeys(notices))}

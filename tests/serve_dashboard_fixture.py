@@ -113,7 +113,8 @@ def main():
              'is_own': name == 'custom-backup',
              'display_name': 'backup.sh' if name == 'custom-backup' else name,
              'script': '/Users/example/Work/scripts/backup.sh' if name == 'custom-backup' else '',
-             'schedule': 'On demand' if kind == 'launchd' else '0 3 * * *', 'status': status,
+             'about': {'short': 'Copies the example project to a second disk', 'what': 'Long explanation with `bin/backup`', 'off': '`launchctl bootout`'} if name == 'custom-backup' else {},
+             'schedule': [{'type': 'interval', 'seconds': 3600}] if kind == 'launchd' else [{'type': 'calendar', 'hour': 3, 'minute': 0}], 'status': status,
              'exit_code': 7 if status == 'failed' else 0, 'pid': 123 if status == 'running' else 0}
             for index, (name, kind, scope, origin, status) in enumerate([
                 ('custom-backup', 'launchd', 'user', 'third_party', 'waiting'),
@@ -121,6 +122,19 @@ def main():
                 ('broken-worker', 'launchd', 'system', 'third_party', 'failed'),
                 ('nightly-cleanup', 'cron', 'user', 'third_party', 'scheduled'),
             ], 1)
+        ] + [
+            {'id': f'{index:020x}', 'name': name, 'display_name': name, 'kind': 't3', 'scope': 'user', 'origin': 'third_party',
+             'path': '', 'program': '', 'script': '', 'is_own': True, 'about': {'what': about} if about else {},
+             'schedule': schedule, 'status': status, 'next_run': next_run, 'last_run': last_run, 'last_status': last_status,
+             'last_error': 'Example error' if last_status == 'failed' else '', 'run_count': 1 if last_run else 0}
+            for index, (name, about, schedule, status, next_run, last_run, last_status) in enumerate([
+                ('Monthly catalog check', 'Looks for new entries, compares them with the sources and proposes changes. ' * 5,
+                 [{'type': 'interval', 'seconds': 28 * 86400}], 'active', '2027-01-26T11:20:38.144Z', None, ''),
+                ('Weekly report', '', [{'type': 'calendar', 'hour': 18, 'minute': 0, 'weekdays': [0]}], 'failed',
+                 '2027-01-03T17:00:00.000Z', '2026-12-27T17:00:00.000Z', 'failed'),
+                ('Paused digest', '', [{'type': 'calendar', 'hour': 7, 'minute': 5, 'weekdays': [1, 3]}], 'paused',
+                 None, '2026-12-21T06:05:00.000Z', 'failed'),
+            ], 10)
         ]}
         # Values stay fixed during the browser run.
         dashboard.refresh = lambda force=False: None
