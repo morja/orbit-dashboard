@@ -70,6 +70,22 @@ class LocalServicesTest(unittest.TestCase):
         self.assertEqual((info['display_name'], info['script'], info['is_own']),
                          ('nightly-import', '/Users/example/Work/tool/bin/process', True))
 
+    def test_only_unreadable_files_a_person_could_fix_are_reported(self):
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            apple, other = home / 'apple', home / 'other'
+            for folder in (apple, other):
+                folder.mkdir()
+                (folder / 'broken.plist').write_text('invalid')
+                (folder / 'leftover.plist').write_bytes(plistlib.dumps({}))
+            command = lambda args, timeout=8: ('' if args[1] == '-l' else 'services = {\n}\n', 0)
+
+            def notices(folder, origin):
+                return local_services.collect(command, home, [(folder, 'user', origin, 'gui/123')], 'darwin')['notices']
+
+            self.assertEqual(notices(apple, 'apple'), [])
+            self.assertEqual(notices(other, 'third_party'), ['Service definitions could not be read: broken.plist'])
+
     def test_descriptions_file_explains_services_and_marks_own_ones(self):
         with TemporaryDirectory() as tmp:
             home = Path(tmp)
@@ -79,7 +95,7 @@ class LocalServicesTest(unittest.TestCase):
                 (agents / (label + '.plist')).write_bytes(plistlib.dumps({'Label': label, 'Program': '/opt/bin/tool'}))
             file = home / 'descriptions.json'
             file.write_text(json.dumps({
-                'mac': {'launchd:com.example.packaged': {'short': 'Short\ntext', 'what': 'Long text', 'off': 'Remove it', 'extra': 1},
+                'mac': {'launchd:com.example.packaged': {'short': 'Short\ntext', 'what': 'Long text', 'off': 'Remove it', 'extra': 1, 'tags': [' Backup ', 'Backup', 5, '', 'x' * 30, 'Three', 'Four']},
                         'crontab:/bin/cleanup --token secret': {'short': 'Cleans up'}, 'launchd:com.other.tool': {'what': 5}},
                 'system': {'mac': {'launchd:com.vendor.*': 'Vendor updater'}}}))
 
@@ -91,7 +107,7 @@ class LocalServicesTest(unittest.TestCase):
 
             result = collect(file)
             rows = {row['name']: row for row in result['items']}
-            self.assertEqual(rows['com.example.packaged']['about'], {'short': 'Short text', 'what': 'Long text', 'off': 'Remove it'})
+            self.assertEqual(rows['com.example.packaged']['about'], {'short': 'Short text', 'what': 'Long text', 'off': 'Remove it', 'tags': ['Backup', 'x' * 24, 'Three']})
             self.assertTrue(rows['com.example.packaged']['is_own'])
             self.assertEqual(rows['com.vendor.updater']['about'], {'what': 'Vendor updater'})
             self.assertFalse(rows['com.vendor.updater']['is_own'])

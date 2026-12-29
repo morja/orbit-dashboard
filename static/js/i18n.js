@@ -37,6 +37,7 @@ export const tHtml = (key, values) => fill(escape(template(key, values)), values
  * paths inside them stay unchanged, and field names are translated.
  */
 const messagePatterns = [
+  { pattern: /^Service definitions could not be read: (.+)$/, key: 'Service definitions could not be read: {files}', names: ['files'] },
   { pattern: /^Project folder is unavailable: (.+)$/, key: 'Project folder is unavailable: {path}', names: ['path'] },
   { pattern: /^disk-check was not found at (.+)$/, key: 'disk-check was not found at {path}', names: ['path'] },
   { pattern: /^(.+) is currently unavailable or its status cannot be read\. Last values remain visible\.$/, key: '{name} is currently unavailable or its status cannot be read. Last values remain visible.', names: ['name'] },

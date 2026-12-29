@@ -519,6 +519,9 @@ and system domains. Global agents are shown in the current user's context. User
 definitions shadow global agents with the same label. Services without a plist in
 these directories, other users' sessions and bundled app helpers are outside this view.
 
+Files without a label define no service and are skipped, as are Apple files Orbit
+cannot parse. Any other unreadable definition is named in a notice.
+
 A loaded job with a PID is running. A loaded idle job with a nonzero last exit code
 is marked as a failed last run; otherwise it is waiting. Definitions absent from
 a readable runtime list are not loaded. Explicit runtime overrides identify disabled
@@ -552,6 +555,7 @@ Settings → Tools (`service_descriptions_file`, an absolute path to a `.json` f
   "mac": {
     "launchd:com.example.backup": {
       "short": "Backs up the example project every night",
+      "tags": ["Backup"],
       "what": "Longer explanation, shown under Details",
       "source": "`~/scripts/backup.sh`",
       "off": "`launchctl bootout gui/$(id -u)/com.example.backup`"
@@ -565,7 +569,9 @@ Settings → Tools (`service_descriptions_file`, an absolute path to a `.json` f
 Keys under `mac` are `launchd:<label>`, `launchd-system:<label>` for definitions
 outside your home folder, `crontab:<command without redirections>` and
 `t3-task:<title>`. The row shows `short`, or up to two lines of `what`; the other
-fields appear under Details. Services listed under `mac` count as My services.
+fields appear under Details. `tags` holds up to three short labels, shown in color
+beside the name; click one, or use the Tag filter, to see only those services. T3 Code
+tasks get their tag automatically. Services listed under `mac` count as My services.
 `system` holds label patterns for software you did not set up; those texts do not
 change the origin. Other keys are ignored. A missing or invalid file gives a notice.
 The file is read with each service check and never changed.

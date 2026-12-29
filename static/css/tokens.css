@@ -56,6 +56,8 @@
   --avatar-4: #ebe5ed;
   --avatar-5: #e5ece3;
   --avatar-6: #f0e5e0;
+  --tag-ink-lightness: .42;
+  --tag-paper-lightness: .94;
   --shadow: 0 3px 18px #263b3304;
   --shadow-dialog: 0 25px 100px #213b3320;
   --shadow-toast: 0 10px 35px #24362b30;
@@ -110,6 +112,8 @@
     --avatar-4: #332c38;
     --avatar-5: #283426;
     --avatar-6: #3b2b26;
+    --tag-ink-lightness: .85;
+    --tag-paper-lightness: .32;
     --shadow: 0 3px 18px #00000030;
     --shadow-dialog: 0 25px 100px #00000080;
     --shadow-toast: 0 10px 35px #00000066;
@@ -161,6 +165,8 @@
   --avatar-4: #ebe5ed;
   --avatar-5: #e5ece3;
   --avatar-6: #f0e5e0;
+  --tag-ink-lightness: .42;
+  --tag-paper-lightness: .94;
   --shadow: 0 3px 18px #263b3304;
   --shadow-dialog: 0 25px 100px #213b3320;
   --shadow-toast: 0 10px 35px #24362b30;
@@ -211,6 +217,8 @@
   --avatar-4: #332c38;
   --avatar-5: #283426;
   --avatar-6: #3b2b26;
+  --tag-ink-lightness: .85;
+  --tag-paper-lightness: .32;
   --shadow: 0 3px 18px #00000030;
   --shadow-dialog: 0 25px 100px #00000080;
   --shadow-toast: 0 10px 35px #00000066;

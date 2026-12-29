@@ -110,6 +110,43 @@ const shot = (name) => path.join(os.tmpdir(), `orbit-${name}.png`);
     assert.match(await serviceRow('Paused digest').innerText(), /Paused[\s\S]*Last run failed[\s\S]*Mon, Wed 07:05/);
     assert(await serviceRow('Monthly catalog check').locator('p').evaluate(node => node.clientHeight <= 2.1 * parseFloat(getComputedStyle(node).lineHeight) && node.scrollHeight > node.clientHeight), 'Long descriptions must stay within two lines');
     assert.equal(await page.locator('.services-panel [title]').count(), 0, 'Browser tooltips are not used here');
+    // Tags give each row a readable, distinct color and work as a filter.
+    assert.deepEqual(await serviceRow('backup.sh').locator('.service-tag').allTextContents(), ['Backup', 'Archive <b>']);
+    assert.deepEqual(await serviceRow('Weekly report').locator('.service-tag').allTextContents(), ['T3 Code']);
+    for (const theme of ['light', 'dark']) {
+      const colors = await page.evaluate(theme => {
+        document.documentElement.dataset.theme = theme;
+        const context = Object.assign(document.createElement('canvas'), {width: 1, height: 1}).getContext('2d', {willReadFrequently: true});
+        const luminance = color => {
+          context.fillStyle = color;
+          context.fillRect(0, 0, 1, 1);
+          const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map(v => v / 255 <= .04045 ? v / 255 / 12.92 : ((v / 255 + .055) / 1.055) ** 2.4);
+          return .2126 * r + .7152 * g + .0722 * b;
+        };
+        const sample = document.querySelector('.service-tag').cloneNode(true);
+        document.querySelector('.service-name').append(sample);
+        const result = Array.from({length: 8}, (_, index) => {
+          sample.dataset.tagColor = index + 1;
+          const {color, backgroundColor} = getComputedStyle(sample);
+          const [low, high] = [luminance(color), luminance(backgroundColor)].sort((a, b) => a - b);
+          return {backgroundColor, contrast: (high + .05) / (low + .05)};
+        });
+        sample.remove();
+        return result;
+      }, theme);
+      assert(colors.every(({contrast}) => contrast >= 4.5), `Tag text needs AA contrast in ${theme}: ${JSON.stringify(colors)}`);
+      assert.equal(new Set(colors.map(({backgroundColor}) => backgroundColor)).size, 8);
+    }
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+    await serviceRow('backup.sh').locator('[data-service-tag="Archive <b>"]').click();
+    assert.equal(await serviceRows.count(), 1);
+    assert.equal(await page.locator('[data-service-filter="tag"]').inputValue(), 'Archive <b>');
+    await page.locator('[data-service-tag="Archive <b>"]').click();
+    assert.equal(await serviceRows.count(), 4);
+    await page.locator('[data-service-filter="tag"]').selectOption('T3 Code');
+    assert.equal(await serviceRows.count(), 3);
+    await page.locator('#services-reset').click();
+    assert.equal(await page.locator('[data-service-filter="tag"]').inputValue(), 'all');
     await page.locator('[data-service-filter="kind"]').selectOption('t3');
     assert.equal(await serviceRows.count(), 3);
     await serviceRow('Weekly report').locator('[data-service-edit]').click();

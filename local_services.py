@@ -117,6 +117,7 @@ def collect(command, home=None, directories=None, platform=None, descriptions_fi
         disabled[domain] = set(re.findall(r'"([^"\n]+)"\s*=>\s*true', output)) if code == 0 else set()
 
     seen = set()
+    unreadable = []
     for directory, scope, origin, domain in directories:
         try:
             paths = sorted(directory.glob('*.plist'))
@@ -135,7 +136,9 @@ def collect(command, home=None, directories=None, platform=None, descriptions_fi
                 if not isinstance(data, dict):
                     raise ValueError('Invalid definition')
                 label = data.get('Label')
-                if not isinstance(label, str) or not label or len(label) > 500:
+                if not label:
+                    continue  # Leftover files without a label define no service.
+                if not isinstance(label, str) or len(label) > 500:
                     raise ValueError('Invalid label')
                 # User definitions shadow global agents with the same launchd label.
                 if (domain, label) in seen:
@@ -156,7 +159,12 @@ def collect(command, home=None, directories=None, platform=None, descriptions_fi
                 service_descriptions.describe(row, keys, own, system)
                 items.append(row)
             except (OSError, ValueError, TypeError, plistlib.InvalidFileException, ExpatError, OverflowError):
-                notices.append('Some service definitions could not be read.')
+                # Nobody can repair Apple's own files, so only report the others, by name.
+                if origin != 'apple':
+                    unreadable.append(path.name)
+    if unreadable:
+        more = ', …' if len(unreadable) > 5 else ''
+        notices.append('Service definitions could not be read: ' + ', '.join(unreadable[:5]) + more)
 
     output, code = command(['/usr/bin/crontab', '-l'], timeout=8)
     sources = [('user', 'crontab', output if code == 0 else '')]

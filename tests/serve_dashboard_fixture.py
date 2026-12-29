@@ -113,7 +113,7 @@ def main():
              'is_own': name == 'custom-backup',
              'display_name': 'backup.sh' if name == 'custom-backup' else name,
              'script': '/Users/example/Work/scripts/backup.sh' if name == 'custom-backup' else '',
-             'about': {'short': 'Copies the example project to a second disk', 'what': 'Long explanation with `bin/backup`', 'off': '`launchctl bootout`'} if name == 'custom-backup' else {},
+             'about': {'short': 'Copies the example project to a second disk', 'what': 'Long explanation with `bin/backup`', 'off': '`launchctl bootout`', 'tags': ['Backup', 'Archive <b>']} if name == 'custom-backup' else {},
              'schedule': [{'type': 'interval', 'seconds': 3600}] if kind == 'launchd' else [{'type': 'calendar', 'hour': 3, 'minute': 0}], 'status': status,
              'exit_code': 7 if status == 'failed' else 0, 'pid': 123 if status == 'running' else 0}
             for index, (name, kind, scope, origin, status) in enumerate([

@@ -13,6 +13,16 @@
 .services-panel .service-name strong { font-weight: 550; color: var(--ink); }
 /* The row says what a service does; at most two lines, the full text is in Details. */
 .services-panel .service-name p { display: -webkit-box; margin: .15rem 0 0; overflow: hidden; color: var(--text); font-size: var(--font-secondary); -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* Hues stay clear of red and amber, which mean failure and warning. */
+.service-tag { --tag-hue: 248; display: inline-block; margin-left: .4rem; padding: 1px 7px; border: 1px solid transparent; border-radius: 6px; background: oklch(var(--tag-paper-lightness) .045 var(--tag-hue)); color: oklch(var(--tag-ink-lightness) .085 var(--tag-hue)); font: inherit; font-size: var(--font-caption); white-space: nowrap; cursor: pointer; }
+.service-tag[data-tag-color="2"] { --tag-hue: 318; }
+.service-tag[data-tag-color="3"] { --tag-hue: 200; }
+.service-tag[data-tag-color="4"] { --tag-hue: 293; }
+.service-tag[data-tag-color="5"] { --tag-hue: 135; }
+.service-tag[data-tag-color="6"] { --tag-hue: 343; }
+.service-tag[data-tag-color="7"] { --tag-hue: 225; }
+.service-tag[data-tag-color="8"] { --tag-hue: 270; }
+.service-tag:hover, .service-tag[aria-pressed="true"] { border-color: currentColor; }
 .service-kind { margin-left: .5rem; color: var(--muted); font-size: var(--font-caption); white-space: nowrap; }
 .services-panel td .button { padding: 4px 8px; font-size: var(--font-secondary); line-height: 1.3; }
 .services-panel td .icon-button { width: 24px; height: 24px; }

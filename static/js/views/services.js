@@ -3,7 +3,7 @@ import { icon } from '../icons.js';
 import { api } from '../api.js';
 import { ago } from '../format.js';
 import { escape, markup } from '../html.js';
-import { t, tHtml, locale } from '../i18n.js';
+import { systemMessage, t, tHtml, locale } from '../i18n.js';
 import { formatMoment, scheduleLabel } from '../schedule.js';
 import { defaultServicesSelection, store } from '../store.js';
 import { notify } from '../toast.js';
@@ -21,6 +21,15 @@ const definitionType = row => row.kind === 't3' ? t('Scheduled task in T3 Code')
 const fileDescription = row => row.about?.short || row.about?.what || '';
 const description = row => preference(row).description || fileDescription(row);
 
+// T3 Code tasks are tagged automatically; all other tags come from the descriptions file.
+const rowTags = row => [...new Set([...(row.about?.tags || []), ...(row.kind === 't3' ? [kindLabels.t3] : [])])];
+const tagColors = 8;
+
+// Colors follow the alphabet, so up to eight tags never share one.
+function serviceTags() {
+  return [...new Set((store.data.services?.items || []).flatMap(rowTags))].sort((a, b) => a.localeCompare(b, 'en'));
+}
+
 function runTimes(row) {
   if (row.kind !== 't3') return '';
   return markup`${row.next_run && markup`<small>${tHtml('Next: {time}', {time: escape(formatMoment(row.next_run))})}</small>`}
@@ -34,11 +43,11 @@ function selectServices(changes = {}) {
 
 function select(key, label, options) {
   return markup`<label>${escape(label)} <select data-service-filter="${key}" aria-label="${escape(label)}">
-    ${options.map(([value, text]) => markup`<option value="${value}" ${store.servicesSelection[key] === value ? 'selected' : ''}>${escape(text)}</option>`)}
+    ${options.map(([value, text]) => markup`<option value="${escape(value)}" ${store.servicesSelection[key] === value ? 'selected' : ''}>${escape(text)}</option>`)}
   </select></label>`;
 }
 
-function rowMarkup(row) {
+function rowMarkup(row, tags, activeTag) {
   const personal = preference(row);
   const about = description(row);
   // Without a description, say at least where the service comes from.
@@ -46,7 +55,8 @@ function rowMarkup(row) {
   return markup`<tr data-service-id="${row.id}">
     <td class="service-star"><button class="icon-button" data-service-favorite="${row.id}" aria-label="${escape(t('Favorite'))}" aria-pressed="${String(!!personal.favorite)}">${personal.favorite ? '★' : '☆'}</button></td>
     <td class="service-name">
-      <strong>${escape(title(row))}</strong>${row.kind !== 'launchd' && markup`<span class="service-kind">${escape(kindLabels[row.kind])}</span>`}
+      <strong>${escape(title(row))}</strong>${row.kind === 'cron' && markup`<span class="service-kind">${escape(kindLabels[row.kind])}</span>`}
+      ${rowTags(row).map(tag => markup`<button class="service-tag" data-service-tag="${escape(tag)}" data-tag-color="${tags.indexOf(tag) % tagColors + 1}" aria-pressed="${String(tag === activeTag)}">${escape(tag)}</button>`)}
       ${about ? markup`<p>${escape(about)}</p>` : identity && markup`<small>${escape(identity)}</small>`}
     </td>
     <td class="service-status"><span class="badge ${row.status === 'failed' ? 'red' : ['running', 'active'].includes(row.status) ? '' : 'gray'}">${escape(t(statusLabels[row.status] || 'Unknown'))}</span>
@@ -66,6 +76,7 @@ function factsMarkup(row) {
     ['Type', definitionType(row)],
     ['Identifier', row.kind === 'launchd' && row.name],
     ['Runs as', t(row.scope === 'user' ? 'Current user' : 'System-wide')],
+    ['Tags', rowTags(row).join(', ')],
     ['Status', t(statusLabels[row.status] || 'Unknown')],
     ['Schedule', scheduleLabel(row.schedule)],
     ['Next run', row.next_run && formatMoment(row.next_run)],
@@ -88,14 +99,18 @@ export function servicesView() {
   if (!store.data.config.services_enabled) return `<div class="panel">${tHtml('Local service checks are disabled. Enable them in Settings → Tools.')}</div>`;
   const data = store.data.services || {items: [], notices: []};
   const selection = store.servicesSelection;
+  const tags = serviceTags();
+  // A remembered tag may have left the descriptions file; it must not empty the list.
+  const activeTag = tags.includes(selection.tag) ? selection.tag : 'all';
   const rows = data.items.filter(row => {
     const personal = preference(row);
     return (!selection.favorites || personal.favorite) &&
       (selection.origin === 'all' || origin(row) === selection.origin) &&
+      (activeTag === 'all' || rowTags(row).includes(activeTag)) &&
       (selection.scope === 'all' || row.scope === selection.scope) &&
       (selection.kind === 'all' || row.kind === selection.kind) &&
       (selection.status === 'all' || row.status === selection.status) &&
-      [row.name, row.display_name, row.program, row.script, row.path, personal.description, row.about?.short, row.about?.what].join(' ').toLocaleLowerCase(locale()).includes(selection.query.toLocaleLowerCase(locale()));
+      [row.name, row.display_name, row.program, row.script, row.path, personal.description, row.about?.short, row.about?.what, ...rowTags(row)].join(' ').toLocaleLowerCase(locale()).includes(selection.query.toLocaleLowerCase(locale()));
   }).sort((a, b) => title(a).localeCompare(title(b), locale(), {numeric: true}));
   const hiddenPersonal = selection.origin === 'own' && !rows.length ? data.items.filter(isOwn).length : 0;
   const empty = hiddenPersonal
@@ -104,12 +119,13 @@ export function servicesView() {
       : selection.origin !== 'own' ? tHtml('No services match this selection.')
         : markup`<p>${tHtml('No personal services found. Show all services to mark one as yours under Details.')}</p><button class="button secondary" id="services-show-all">${tHtml('Show all services')}</button>`;
   return markup`
-    ${(data.notices || []).map(message => markup`<div class="notice">${escape(t(message))}</div>`)}
+    ${(data.notices || []).map(message => markup`<div class="notice">${escape(systemMessage(message))}</div>`)}
     <section class="panel services-panel">
       <div class="section-heading"><h2>${tHtml('Local services')}</h2><span>${escape(ago(data.checked_at))}</span></div>
       <div class="integration-toolbar">
         <label class="search-box"><input id="services-search" value="${escape(selection.query)}" placeholder="${escape(t('Search services …'))}" aria-label="${escape(t('Search services …'))}"></label>
         ${select('origin', t('Origin'), [...Object.entries(originLabels).map(([key, value]) => [key, t(value)]), ['all', t('All')]])}
+        ${tags.length > 0 && select('tag', t('Tag'), [['all', t('All')], ...tags.map(tag => [tag, tag])])}
         ${select('scope', t('Runs as'), [['all', t('All')], ['user', t('Current user')], ['system', t('System-wide')]])}
         ${select('kind', t('Type'), [['all', t('All')], ...Object.entries(kindLabels)])}
         ${select('status', t('Status'), [['all', t('All')], ...Object.entries(statusLabels).map(([key, value]) => [key, t(value)])])}
@@ -117,7 +133,7 @@ export function servicesView() {
         <button class="button secondary" id="services-reset">${tHtml('Reset filters')}</button>
       </div>
       <div class="table-wrap"><table><thead><tr><th aria-label="${escape(t('Favorite'))}">☆</th><th>${tHtml('Name')}</th><th>${tHtml('Status')}</th><th>${tHtml('Schedule')}</th><th>${tHtml('Details')}</th></tr></thead>
-        <tbody>${rows.length ? rows.map(rowMarkup) : markup`<tr><td colspan="5">${empty}</td></tr>`}</tbody>
+        <tbody>${rows.length ? rows.map(row => rowMarkup(row, tags, activeTag)) : markup`<tr><td colspan="5">${empty}</td></tr>`}</tbody>
       </table></div>
       <p class="scope">${tHtml('{shown} of {total} services', {shown: rows.length, total: data.items.length})}</p>
     </section>`;
@@ -159,6 +175,12 @@ export function bindServicesEvents(render) {
   content.addEventListener('click', async event => {
     const favorite = event.target.closest('[data-service-favorite]');
     const edit = event.target.closest('[data-service-edit]');
+    const tag = event.target.closest('[data-service-tag]')?.dataset.serviceTag;
+    if (tag) {
+      // A second click on the active tag shows all tags again.
+      store.servicesSelection.tag = store.servicesSelection.tag === tag ? 'all' : tag;
+      render();
+    }
     if (event.target.closest('#services-show-all')) {
       selectServices({origin: 'all'});
       render();

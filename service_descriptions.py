@@ -5,6 +5,8 @@ import json
 
 
 MAX_SIZE = 1024 * 1024
+MAX_TAGS = 3
+TAG_LENGTH = 24
 LENGTHS = {'short': 200, 'what': 2000, 'source': 500, 'off': 500}
 UNREADABLE = 'The service descriptions file could not be read. Check its path under Settings → Tools.'
 
@@ -15,7 +17,11 @@ def entry(value):
         return None
     # Control characters have no place in a table row.
     clean = {key: ' '.join(value[key].split())[:maximum] for key, maximum in LENGTHS.items() if isinstance(value.get(key), str)}
-    return clean if clean.get('short') or clean.get('what') else None
+    tags = value.get('tags')
+    if isinstance(tags, list):
+        tags = [' '.join(tag.split())[:TAG_LENGTH] for tag in tags if isinstance(tag, str) and tag.strip()]
+        clean['tags'] = list(dict.fromkeys(tags))[:MAX_TAGS]
+    return clean if clean.get('tags') or clean.get('short') or clean.get('what') else None
 
 
 def load(path):
