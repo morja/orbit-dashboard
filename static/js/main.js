@@ -19,6 +19,7 @@ import { bindServicesEvents } from './views/services.js';
 import { bindDockerEvents } from './views/docker.js';
 import { bindProjectEvents } from './views/projects.js';
 import { bindNotices } from './notices.js';
+import { bindTooltips } from './tooltip.js';
 
 function updateClock() {
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -44,6 +45,7 @@ bindCommitHistory();
 bindGitMiniPreviews();
 bindSettings();
 bindNotices();
+bindTooltips();
 bindServerSummaries();
 
 navigate();

@@ -619,7 +619,9 @@ body[data-view="projects"] .table-footer {
 }
 .branch-history:hover, .branch-history[aria-expanded="true"] { color: var(--accent-text); }
 
-.git-mini-preview {
+/* Shared surface of the Git preview and text tooltips. */
+.git-mini-preview,
+.tooltip {
   position: fixed;
   z-index: 100;
   width: max-content;
@@ -635,7 +637,7 @@ body[data-view="projects"] .table-footer {
   overflow-wrap: anywhere;
   pointer-events: none;
 }
-.git-mini-preview[hidden] { display: none; }
+.git-mini-preview[hidden], .tooltip[hidden] { display: none; }
 .git-mini-preview strong { display: block; font-size: .65rem; color: var(--muted); margin-bottom: 5px; }
 .git-mini-preview ul { list-style: none; padding: 0; margin: 0 0 5px; }
 .git-mini-preview li { padding: 2px 0; }

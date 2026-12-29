@@ -154,14 +154,16 @@ and facts of the open dialog, never its form fields.
 
 `defaultServicesSelection()` in `store.js` holds the default (My services) for the
 first visit and Reset filters, which keeps the chosen sort order. Rows sort by first
-tag, name or status; favorites always lead. Runs as appears, and applies, only
+tag, project, name or status; favorites always lead. Runs as appears, and applies, only
 when Origin is not My services. Stored preferences without the `servicesDefault`
 marker come from versions whose default was All; that value is not restored.
 
-Service tables override the shared nowrap rule and use fixed column layout so names
-and descriptions cannot overlap actions; below 640 px of table width each row stacks
-(a container query, so sidebar and zoom count). A row shows name, description (two
-lines at most), tags, status and schedule. Only running, active, paused and failed
+Service tables override the shared nowrap rule and use fixed column layout so long
+names cannot overlap other columns; below 640 px of table width each row stacks
+(a container query, so sidebar and zoom count). A row is one
+line with name, project, tags, status and schedule; only problems add a second one.
+The description is a tooltip on the name (`data-tooltip`, `tooltip.js`, at once on hover
+and keyboard focus) and part of Details, which a click anywhere in the row opens. Only running, active, paused and failed
 states get a badge; everything technical
 belongs in the wrapping Details facts. The backend sends schedules as structured
 entries (`service_schedules.py`), and `schedule.js` turns them into words in the

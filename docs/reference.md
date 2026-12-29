@@ -549,7 +549,8 @@ without a minute, stay visible as written.
 
 ### Service descriptions
 
-Each row says what the service does. The text comes from, in this order: your own
+Point at a name, or focus it with the keyboard, to read what the service does; click the
+row for Details. The text comes from, in this order: your own
 description under Details, then the optional **Service descriptions file** in
 Settings → Tools (`service_descriptions_file`, an absolute path to a `.json` file):
 
@@ -575,8 +576,8 @@ Keys under `mac` are `launchd:<label>`, `launchd-system:<label>` for definitions
 outside your home folder, `crontab:<command without redirections>` and
 `t3-task:<title>`. `name` replaces the script or application name. `project` names the
 project the service belongs to; without it, Orbit uses the project folder that contains
-the script or program. Click the project to see it under Projects. The row shows `short`, or up to two lines of `what`; the other
-fields appear under Details. `tags` holds up to three short labels, shown in color
+the script or program. Click the project to see it under Projects. The tooltip shows `short`, or `what` without it; the
+other fields appear under Details. `tags` holds up to three short labels, shown in color
 in their own column; click one, or use the Tag filter, to see only those services. T3 Code
 tasks get their tag automatically. Services listed under `mac` count as My services.
 `system` holds label patterns for software you did not set up; those texts do not
@@ -587,7 +588,7 @@ The file is read with each service check and never changed.
 
 The view opens with My services, and Reset filters returns to them; choose
 Origin → All for the complete list. Favorites come first, then services sorted by
-their first tag; click Name, Tags or Status to change the order, which Orbit
+their first tag; click Name, Project, Tags or Status to change the order, which Orbit
 remembers. Sorting by status puts failures first. Runs as is offered when
 Origin is not My services. Origin and execution scope are separate filters. Apple origin follows the system
 definition directory. My services includes everything listed in the descriptions

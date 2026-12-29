@@ -30,4 +30,5 @@ in a circle to Local Services, and a document with lines to each custom page. Ke
 Review Overview, Projects, Servers, Docker & DDEV, Storage, Local Services, a custom page and
 Settings after shared CSS changes, in light/dark appearance and a narrow viewport.
 Check comparable headings and list text through computed styles, not screenshots
-alone. Dialogs and hover previews must remain within the viewport at increased zoom.
+alone. Text tooltips use `data-tooltip` (`tooltip.js`), never the browser's `title`.
+Dialogs and hover previews must remain within the viewport at increased zoom.

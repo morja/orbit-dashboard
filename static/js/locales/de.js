@@ -125,8 +125,6 @@ export default {
   "Daily {time}": "Täglich {time}",
   "Day {day} of the month, {time}": "Am {day}. des Monats, {time}",
   "Once, {time}": "Einmalig, {time}",
-  "Next: {time}": "Nächster: {time}",
-  "Last: {time}": "Letzter: {time}",
   "Not run yet": "Noch nicht gelaufen",
   "Next run": "Nächster Lauf",
   "Last run": "Letzter Lauf",

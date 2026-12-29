@@ -66,18 +66,22 @@ function serviceTags() {
 const compareText = (a, b) => a.localeCompare(b, locale(), {numeric: true});
 const comparisons = {
   name: (a, b) => compareText(title(a), title(b)),
+  project: (a, b) => compareText(projectName(a), projectName(b)),
   tag: (a, b) => compareText(rowTags(a)[0], rowTags(b)[0]),
   status: (a, b) => statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status),
 };
 
-// Favorites lead every order; rows without a tag follow the tagged ones in both directions.
+const hasSortValue = {project: row => !!projectName(row), tag: row => rowTags(row).length > 0};
+
+// Favorites lead every order; rows without a tag or project come last in both directions.
 function compareRows(a, b) {
   const {sort, direction} = store.servicesSelection;
   const favorites = Number(!!preference(b).favorite) - Number(!!preference(a).favorite);
   if (favorites) return favorites;
-  const untagged = sort === 'tag' ? Number(!rowTags(a).length) - Number(!rowTags(b).length) : 0;
-  if (untagged) return untagged;
-  const order = sort === 'tag' && !rowTags(a).length ? 0 : comparisons[sort](a, b);
+  const has = hasSortValue[sort] || (() => true);
+  const empty = Number(!has(a)) - Number(!has(b));
+  if (empty) return empty;
+  const order = has(a) ? comparisons[sort](a, b) : 0;
   return (direction === 'desc' ? -order : order) || comparisons.name(a, b);
 }
 
@@ -87,12 +91,6 @@ function columnHeader(label, key) {
   const ascending = direction === 'asc';
   return markup`<th aria-sort="${active ? (ascending ? 'ascending' : 'descending') : 'none'}">
     <button class="column-sort" data-service-sort="${key}">${escape(label)}<span aria-hidden="true">${active ? (ascending ? '↑' : '↓') : '↕'}</span></button></th>`;
-}
-
-function runTimes(row) {
-  if (row.kind !== 't3') return '';
-  return markup`${row.next_run && markup`<small>${tHtml('Next: {time}', {time: escape(formatMoment(row.next_run))})}</small>`}
-    <small>${row.last_run ? tHtml('Last: {time}', {time: escape(formatMoment(row.last_run))}) : tHtml('Not run yet')}</small>`;
 }
 
 // One place for the default, so opening the view and Reset filters show the same list.
@@ -110,22 +108,21 @@ function select(key, label, options) {
 
 function rowMarkup(row, tags, activeTag, lastFavorite) {
   const personal = preference(row);
-  const about = description(row);
-  // Without a description, say at least where the service comes from.
+  // One line per service: the description is a tooltip here and part of Details.
+  // Without one, say at least where the service comes from.
   const identity = [row.origin === 'apple' && t('Part of macOS'), row.name !== title(row) && row.name].filter(Boolean).join(' · ');
+  const hint = description(row) || identity;
   return markup`<tr data-service-id="${row.id}" class="${lastFavorite ? 'last-favorite' : ''}">
     <td class="service-star"><button class="icon-button" data-service-favorite="${row.id}" aria-label="${escape(t('Favorite'))}" aria-pressed="${String(!!personal.favorite)}">${personal.favorite ? '★' : '☆'}</button></td>
-    <td class="service-name">
-      <strong>${escape(title(row))}</strong>${projectMarkup(row)}${row.kind === 'cron' && markup`<span class="service-kind">${escape(kindLabels[row.kind])}</span>`}
-      ${about ? markup`<p>${escape(about)}</p>` : identity && markup`<small>${escape(identity)}</small>`}
-    </td>
+    <td class="service-name"><button class="service-title" data-service-edit="${row.id}" aria-haspopup="dialog" ${hint ? `data-tooltip="${escape(hint)}"` : ''}><strong>${escape(title(row))}</strong></button>${row.kind === 'cron' && markup`<span class="service-kind">${escape(kindLabels[row.kind])}</span>`}</td>
+    <td class="service-project-cell">${projectMarkup(row)}</td>
     <td class="service-tags">${rowTags(row).map(tag => markup`<button class="service-tag" data-service-tag="${escape(tag)}" data-tag-color="${tags.indexOf(tag) % tagColors + 1}" aria-pressed="${String(tag === activeTag)}">${escape(tag)}</button>`)}</td>
     <td class="service-status">${statusMarkup(row)}
       ${row.missing && markup`<small class="service-failed">${escape(missingLabel(row))}</small>`}
       ${row.status === 'failed' && row.exit_code != null && markup`<small class="service-failed">${tHtml('Exit code')} ${row.exit_code}</small>`}
       ${row.status === 'paused' && row.last_status === 'failed' && markup`<small class="service-failed">${tHtml('Last run failed')}</small>`}</td>
-    <td class="service-schedule">${escape(scheduleLabel(row.schedule))}${runTimes(row)}</td>
-    <td class="service-action"><button class="button secondary" data-service-edit="${row.id}">${tHtml('Details')}</button></td>
+    <td class="service-schedule">${escape(scheduleLabel(row.schedule))}</td>
+    <td class="service-action" aria-hidden="true">${icon('chevron')}</td>
   </tr>`;
 }
 
@@ -232,8 +229,8 @@ export function servicesView() {
         <label><input type="checkbox" data-service-filter="favorites" ${selection.favorites ? 'checked' : ''}> ${tHtml('Favorites only')}</label>
         <button class="button secondary" id="services-reset">${tHtml('Reset filters')}</button>
       </div>
-      <div class="table-wrap"><table><thead><tr><th aria-label="${escape(t('Favorite'))}">☆</th>${columnHeader(t('Name'), 'name')}${columnHeader(t('Tags'), 'tag')}${columnHeader(t('Status'), 'status')}<th>${tHtml('Schedule')}</th><th>${tHtml('Details')}</th></tr></thead>
-        <tbody>${rows.length ? rows.map((row, index) => rowMarkup(row, tags, activeTag, index === favoriteCount - 1 && index < rows.length - 1)) : markup`<tr><td colspan="6">${empty}</td></tr>`}</tbody>
+      <div class="table-wrap"><table><thead><tr><th aria-label="${escape(t('Favorite'))}">☆</th>${columnHeader(t('Name'), 'name')}${columnHeader(t('Project'), 'project')}${columnHeader(t('Tags'), 'tag')}${columnHeader(t('Status'), 'status')}<th>${tHtml('Schedule')}</th><th aria-hidden="true"></th></tr></thead>
+        <tbody>${rows.length ? rows.map((row, index) => rowMarkup(row, tags, activeTag, index === favoriteCount - 1 && index < rows.length - 1)) : markup`<tr><td colspan="7">${empty}</td></tr>`}</tbody>
       </table></div>
       <p class="scope">${tHtml('{shown} of {total} services', {shown: rows.length, total: data.items.length})}</p>
     </section>`;
@@ -320,7 +317,9 @@ export function bindServicesEvents(render) {
   });
   content.addEventListener('click', async event => {
     const favorite = event.target.closest('[data-service-favorite]');
-    const edit = event.target.closest('[data-service-edit]');
+    // The whole row opens the details, except its own buttons and selected text.
+    const edit = event.target.closest('[data-service-edit]')
+      || (!event.target.closest('button') && !String(getSelection()) && event.target.closest('[data-service-id]'));
     const tag = event.target.closest('[data-service-tag]')?.dataset.serviceTag;
     if (tag) {
       // A second click on the active tag shows all tags again.
@@ -352,7 +351,7 @@ export function bindServicesEvents(render) {
       catch (error) { notify(error.message); favorite.disabled = false; }
     }
     if (edit) {
-      editing = store.data.services.items.find(row => row.id === edit.dataset.serviceEdit);
+      editing = store.data.services.items.find(row => row.id === (edit.dataset.serviceEdit || edit.dataset.serviceId));
       control = {confirming: false, busy: false};
       document.getElementById('service-description').value = preference(editing).description || '';
       // The placeholder is the text the row shows while no personal description is set.

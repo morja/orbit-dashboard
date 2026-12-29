@@ -27,7 +27,7 @@ export function syncListPreferences(config) {
         // Older versions stored their default "All" on every start. Without the marker
         // it is not a choice, so the current default applies; other origins are kept.
         const services = saved.servicesDefault === 'own' || saved.services?.origin !== 'all' ? saved.services : {...saved.services, origin: 'own'};
-        restore(store.servicesSelection, services, {tag: null, sort: ['name', 'tag', 'status'], direction: ['asc', 'desc'], origin: ['all', 'apple', 'third_party', 'own'], scope: ['all', 'user', 'system'], kind: ['all', 'launchd', 'cron', 't3'], status: ['all', 'running', 'waiting', 'failed', 'disabled', 'not_loaded', 'unknown', 'scheduled', 'active', 'paused', 'completed'], favorites: [true, false]});
+        restore(store.servicesSelection, services, {tag: null, sort: ['name', 'project', 'tag', 'status'], direction: ['asc', 'desc'], origin: ['all', 'apple', 'third_party', 'own'], scope: ['all', 'user', 'system'], kind: ['all', 'launchd', 'cron', 't3'], status: ['all', 'running', 'waiting', 'failed', 'disabled', 'not_loaded', 'unknown', 'scheduled', 'active', 'paused', 'completed'], favorites: [true, false]});
         for (const kind of ['ddev', 'containers']) {
           restore(store.integrationLists[kind], saved[kind], {status: ['all', 'running', 'stopped', 'paused', 'unknown'], sort: kind === 'ddev' ? ['name', 'path', 'state'] : ['name', 'image', 'state', 'ports'], direction: ['asc', 'desc'], ...(kind === 'containers' ? {scope: ['all', 'outside', 'ddev']} : {})});
         }
